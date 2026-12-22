@@ -1,0 +1,12 @@
+{
+  "System A": {
+    "RF_vs_LR_p": 1.0,
+    "RF_vs_SVM_p": 1.0,
+    "PCA_kNN_vs_LR_p": 0.5
+  },
+  "System B": {
+    "RF_vs_LR_p": 2.684846e-316,
+    "RF_vs_SVM_p": 1.5366584076951348e-169,
+    "PCA_kNN_vs_LR_p": 7.046426401560434e-218
+  }
+}

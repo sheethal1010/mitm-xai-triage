@@ -1,0 +1,21 @@
+Feature,Mean_Abs_SHAP,System
+tcp.flags_0,0.21272908873678148,System A
+tcp.checksum_0,0.157189271964548,System A
+tcp.ack,0.04895011814907084,System A
+tcp.flags.ack,0.03216752353718891,System A
+tcp.ack_raw,0.023694559538743058,System A
+tcp.checksum_infrequent_sklearn,0.021900437812824917,System A
+tcp.seq,0.021252836684412562,System A
+tcp.flags_0x00000010,0.012750670992163631,System A
+udp.time_delta,0.007820036239629409,System A
+tcp.len,0.007272157650253093,System A
+application_name_dns,0.07061969904631009,System B
+bidirectional_bytes,0.03556814712074811,System B
+bidirectional_max_ps,0.029504935065685932,System B
+bidirectional_stddev_ps,0.028993134918772832,System B
+bidirectional_mean_ps,0.02336344033778065,System B
+src2dst_bytes,0.022886646716232705,System B
+bidirectional_min_ps,0.01987691112118619,System B
+dst2src_min_ps,0.01816521599585885,System B
+dst2src_bytes,0.014371747477967704,System B
+dst2src_mean_ps,0.013910423161324657,System B

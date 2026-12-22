@@ -1,0 +1,3 @@
+System,Dataset,Network_Type,Attack_Types,Total_Rows,Unique_Groups,Train_Rows,Test_Rows,Test_MitM,Test_Benign,Clean_Features,PCA_Variance_Retained
+System A,Edge-IIoTset,"IoT/IIoT (MQTT, Modbus, Sensors)",DNS + ARP Spoofing (MitM),13229,12318,9498,3731,127,3604,49,0.6868
+System B,CIC MitM ARP Spoofing,"Enterprise LAN (TCP/IP, ARP)",ARP Spoofing (MitM),69248,31498,48474,20774,10055,10719,89,0.6845

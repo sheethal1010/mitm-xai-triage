@@ -1,0 +1,92 @@
+[
+  {
+    "system": "System A",
+    "test_alert_index": 24,
+    "true_label": "MitM",
+    "predicted_label": "MitM",
+    "rf_mitm_confidence": 1.0,
+    "top_3_similar_historical_incidents": [
+      {
+        "rank": 1,
+        "historical_alert_id": "System_A_HIST_879",
+        "historical_label": "MitM",
+        "euclidean_distance": 0.0
+      },
+      {
+        "rank": 2,
+        "historical_alert_id": "System_A_HIST_85",
+        "historical_label": "MitM",
+        "euclidean_distance": 0.0
+      },
+      {
+        "rank": 3,
+        "historical_alert_id": "System_A_HIST_84",
+        "historical_label": "MitM",
+        "euclidean_distance": 0.0
+      }
+    ],
+    "top_3_raw_feature_shap_drivers": [
+      {
+        "feature": "tcp.flags_0",
+        "feature_value": 1.0,
+        "shap_contribution": 0.1363
+      },
+      {
+        "feature": "tcp.checksum_0",
+        "feature_value": 1.0,
+        "shap_contribution": 0.1048
+      },
+      {
+        "feature": "tcp.ack",
+        "feature_value": 0.0,
+        "shap_contribution": 0.0561
+      }
+    ],
+    "recommended_soc_playbook": "Isolate affected IoT/IIoT node, inspect MQTT/Modbus broker logs, and enforce static ARP/DNS entries."
+  },
+  {
+    "system": "System B",
+    "test_alert_index": 152,
+    "true_label": "MitM",
+    "predicted_label": "MitM",
+    "rf_mitm_confidence": 1.0,
+    "top_3_similar_historical_incidents": [
+      {
+        "rank": 1,
+        "historical_alert_id": "System_B_HIST_456",
+        "historical_label": "MitM",
+        "euclidean_distance": 0.0002
+      },
+      {
+        "rank": 2,
+        "historical_alert_id": "System_B_HIST_460",
+        "historical_label": "MitM",
+        "euclidean_distance": 0.0002
+      },
+      {
+        "rank": 3,
+        "historical_alert_id": "System_B_HIST_445",
+        "historical_label": "MitM",
+        "euclidean_distance": 0.0002
+      }
+    ],
+    "top_3_raw_feature_shap_drivers": [
+      {
+        "feature": "application_name_dns",
+        "feature_value": 1.0,
+        "shap_contribution": 0.0913
+      },
+      {
+        "feature": "bidirectional_bytes",
+        "feature_value": 198.0,
+        "shap_contribution": 0.0466
+      },
+      {
+        "feature": "bidirectional_max_ps",
+        "feature_value": 115.0,
+        "shap_contribution": 0.0434
+      }
+    ],
+    "recommended_soc_playbook": "Enable Dynamic ARP Inspection (DAI) on access switch, clear poisoned ARP cache, and quarantine source MAC."
+  }
+]
