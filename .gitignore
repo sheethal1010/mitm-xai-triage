@@ -1,0 +1,14 @@
+# Credentials & secrets (NEVER commit API keys)
+kaggle.json
+.env
+*.key
+
+# Data & caches
+data/
+*.csv
+!results/*.csv
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+.DS_Store
