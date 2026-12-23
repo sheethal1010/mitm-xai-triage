@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Dict, Tuple
 
@@ -10,7 +9,8 @@ import numpy as np
 import pandas as pd
 
 
-EDGE_IIOT_DROP_COLS = [
+EDGE_IIOT_LABEL_COLS = ["Attack_label", "Attack_type"]
+EDGE_IIOT_IDENTIFIER_COLS = [
     "frame.time",
     "ip.src_host",
     "ip.dst_host",
@@ -26,11 +26,11 @@ EDGE_IIOT_DROP_COLS = [
     "tcp.dstport",
     "udp.port",
     "mqtt.msg",
-    "Attack_label",
-    "Attack_type",
 ]
+EDGE_IIOT_DROP_COLS = EDGE_IIOT_IDENTIFIER_COLS + EDGE_IIOT_LABEL_COLS
 
-CIC_MITM_DROP_COLS = [
+CIC_MITM_LABEL_COLS = ["Label"]
+CIC_MITM_IDENTIFIER_COLS = [
     "id",
     "expiration_id",
     "src_ip",
@@ -52,8 +52,21 @@ CIC_MITM_DROP_COLS = [
     "server_fingerprint",
     "user_agent",
     "content_type",
-    "Label",
 ]
+CIC_MITM_DROP_COLS = CIC_MITM_IDENTIFIER_COLS + CIC_MITM_LABEL_COLS
+
+# Stage 5 indirect-shortcut ablation target sets
+SYSTEM_A_SHORTCUT_PREFIXES = ("tcp.flags", "tcp.checksum")
+SYSTEM_A_SHORTCUT_RAW_COLS = {"tcp.flags", "tcp.checksum"}
+SYSTEM_B_SHORTCUT_RAW_COLS = {
+    "requested_server_name",
+    "user_agent",
+    "client_fingerprint",
+    "server_fingerprint",
+    "content_type",
+    "application_name",
+    "application_category_name",
+}
 
 
 def load_system_a_edge_iiot(
@@ -96,6 +109,9 @@ def load_system_a_edge_iiot(
     df_all = pd.concat([df_mitm, df_normal], ignore_index=True)
 
     y = df_all["Attack_label"].astype(int).values
+    drop_labels = [c for c in EDGE_IIOT_LABEL_COLS if c in df_all.columns]
+    raw_unstripped_df = df_all.drop(columns=drop_labels)
+
     drop_existing = [c for c in EDGE_IIOT_DROP_COLS if c in df_all.columns]
     X_df = df_all.drop(columns=drop_existing)
 
@@ -108,6 +124,9 @@ def load_system_a_edge_iiot(
         "raw_total_rows": int(len(df_all)),
         "raw_mitm_rows": int((y == 1).sum()),
         "raw_benign_rows": int((y == 0).sum()),
+        "raw_unstripped_df": raw_unstripped_df,
+        "timestamps": None,
+        "timestamp_col": None,
     }
     return X_df, y, meta
 
@@ -145,6 +164,28 @@ def load_system_b_cic_mitm(
         df = df.iloc[idx].reset_index(drop=True)
         y = y[idx]
 
+    # Extract timestamp column strictly for chronological split audit (dropped before training)
+    ts_col = None
+    timestamps = None
+    for cand in (
+        "bidirectional_first_seen_ms",
+        "src2dst_first_seen_ms",
+        "bidirectional_last_seen_ms",
+        "Timestamp",
+        "timestamp",
+    ):
+        if cand in df.columns:
+            ts_col = cand
+            ts_num = pd.to_numeric(df[cand], errors="coerce")
+            if ts_num.notna().mean() >= 0.80:
+                timestamps = ts_num.fillna(ts_num.median()).values.astype(np.float64)
+            else:
+                parsed = pd.to_datetime(df[cand], errors="coerce")
+                timestamps = parsed.astype("int64").values.astype(np.float64)
+            break
+
+    raw_unstripped_df = df.drop(columns=[label_col]) if label_col in df.columns else df.copy()
+
     drop_existing = [c for c in CIC_MITM_DROP_COLS if c in df.columns]
     if label_col not in drop_existing and label_col in df.columns:
         drop_existing.append(label_col)
@@ -159,6 +200,9 @@ def load_system_b_cic_mitm(
         "raw_total_rows": int(len(df)),
         "raw_mitm_rows": int((y == 1).sum()),
         "raw_benign_rows": int((y == 0).sum()),
+        "raw_unstripped_df": raw_unstripped_df,
+        "timestamps": timestamps,
+        "timestamp_col": ts_col,
     }
     return X_df, y, meta
 
@@ -183,8 +227,13 @@ def generate_synthetic_system(
             "dns.qry.type", "dns.retransmission", "mqtt.len",
             "mqtt.msgtype", "mqtt.topic_len", "mqtt.ver", "mbtcp.len",
         ]
-        cat_cols = ["mqtt.protoname", "http.request.method"]
-        cat_vals = [["MQTT", "NONE", "MODBUS"], ["GET", "POST", "NONE"]]
+        cat_cols = ["mqtt.protoname", "http.request.method", "tcp.flags", "tcp.checksum"]
+        cat_vals = [
+            ["MQTT", "NONE", "MODBUS"],
+            ["GET", "POST", "NONE"],
+            ["0", "0x0010", "0x0018"],
+            ["0", "0x1a2b", "0x3c4d"],
+        ]
     else:
         num_cols = [
             "bidirectional_duration_ms", "bidirectional_packets", "bidirectional_bytes",
@@ -212,17 +261,44 @@ def generate_synthetic_system(
 
     for col, choices in zip(cat_cols, cat_vals):
         p_norm = np.ones(len(choices)) / len(choices)
-        p_mitm = np.linspace(0.5, 0.1, len(choices))
+        p_mitm = np.linspace(0.55, 0.08, len(choices))
         p_mitm = p_mitm / p_mitm.sum()
         c0 = rng.choice(choices, size=n_norm, p=p_norm)
         c1 = rng.choice(choices, size=n_mitm, p=p_mitm)
         data[col] = np.concatenate([c0, c1])
 
     df = pd.DataFrame(data)
-    # Add realistic duplicates to verify GroupShuffleSplit prevents leakage
+    # Add exact duplicates (verify Stage 3 GroupShuffleSplit)
     dup_idx = rng.choice(len(df), size=120, replace=False)
-    df = pd.concat([df, df.iloc[dup_idx]], ignore_index=True)
-    y = np.concatenate([y, y[dup_idx]])
+    df_dup = df.iloc[dup_idx].copy()
+    y_dup = y[dup_idx].copy()
+
+    # Add near-duplicates with tiny jitter ~1e-4 (verify Stage 4 epsilon clustering)
+    near_idx = rng.choice(len(df), size=120, replace=False)
+    df_near = df.iloc[near_idx].copy()
+    for col in num_cols[1:]:
+        df_near[col] = df_near[col].astype(float) + rng.normal(0.0, 1e-4, size=len(df_near))
+    y_near = y[near_idx].copy()
+
+    df = pd.concat([df, df_dup, df_near], ignore_index=True)
+    y = np.concatenate([y, y_dup, y_near])
+
+    # Unstripped raw copy with a synthetic identifier column for Stage 1 naive audit
+    raw_unstripped_df = df.copy()
+    raw_unstripped_df["src_ip"] = [
+        f"10.0.1.{10 + (i % 5)}" if lbl == 1 else f"10.0.0.{20 + (i % 20)}"
+        for i, lbl in enumerate(y)
+    ]
+
+    timestamps = None
+    timestamp_col = None
+    if system_name == "System B":
+        timestamp_col = "bidirectional_first_seen_ms"
+        # Interleave attack bursts across time so chronological 70/30 has both classes
+        base_ts = np.linspace(1_700_000_000_000, 1_700_003_600_000, len(df))
+        perm = rng.permutation(len(df))
+        timestamps = base_ts[perm]
+        raw_unstripped_df[timestamp_col] = timestamps
 
     meta = {
         "system": system_name,
@@ -233,5 +309,8 @@ def generate_synthetic_system(
         "raw_total_rows": int(len(df)),
         "raw_mitm_rows": int((y == 1).sum()),
         "raw_benign_rows": int((y == 0).sum()),
+        "raw_unstripped_df": raw_unstripped_df,
+        "timestamps": timestamps,
+        "timestamp_col": timestamp_col,
     }
     return df, y, meta

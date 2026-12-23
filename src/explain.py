@@ -13,9 +13,15 @@ from sklearn.neighbors import NearestNeighbors
 
 
 PLAYBOOK_MAP = {
-    ("System A", 1): "Isolate affected IoT/IIoT node, inspect MQTT/Modbus broker logs, and enforce static ARP/DNS entries.",
+    ("System A", 1): (
+        "Correlate alert timestamp in SIEM/gateway logs to identify and isolate the affected "
+        "IoT/IIoT node, inspect MQTT/Modbus broker logs, and enforce static ARP/DNS entries."
+    ),
     ("System A", 0): "Log as benign IoT telemetry; no containment action required.",
-    ("System B", 1): "Enable Dynamic ARP Inspection (DAI) on access switch, clear poisoned ARP cache, and quarantine source MAC.",
+    ("System B", 1): (
+        "Correlate alert timestamp in SIEM/switch CAM table to identify and isolate the spoofing "
+        "host, enable Dynamic ARP Inspection (DAI), and clear poisoned ARP caches."
+    ),
     ("System B", 0): "Log as normal enterprise LAN flow; close alert.",
 }
 
@@ -90,8 +96,9 @@ def generate_triage_card(
     shap_pos: np.ndarray,
     shap_idx: np.ndarray,
     feature_names: List[str],
+    split_description: str = "Stage 4: Near-duplicate epsilon-clustered GroupShuffleSplit (eps=0.01)",
 ) -> Dict[str, Any]:
-    """Generate a concrete SOC Triage Card for a correctly detected MitM alert."""
+    """Generate a concrete SOC Triage Card for a held-out true-positive MitM alert."""
     preds = rf_model.predict(X_test_raw[shap_idx])
     probs = rf_model.predict_proba(X_test_raw[shap_idx])[:, 1]
     true_labels = y_test[shap_idx]
@@ -127,6 +134,7 @@ def generate_triage_card(
     pred_label = int(preds[local_pos])
     return {
         "system": system_name,
+        "split_provenance": split_description,
         "test_alert_index": test_idx,
         "true_label": "MitM" if int(true_labels[local_pos]) == 1 else "Normal",
         "predicted_label": "MitM" if pred_label == 1 else "Normal",
