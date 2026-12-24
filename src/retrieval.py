@@ -1,12 +1,15 @@
-"""Branch 1: Similarity retrieval (pooled & MitM-only), index fidelity, and FAISS latency."""
+"""Branch 1: Similarity retrieval, tie-aware HNSW Recall@3, selective prediction, and latency."""
 
 from __future__ import annotations
 
 import time
-from typing import Any, Dict, Iterable, Tuple
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Tuple
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from sklearn.metrics import f1_score, precision_score, recall_score
 from sklearn.neighbors import KDTree, NearestNeighbors
 from sklearn.neural_network import MLPRegressor
 
@@ -50,23 +53,22 @@ def evaluate_retrieval(
     nn.fit(X_train_emb)
     distances, indices = nn.kneighbors(X_test_emb)
 
-    retrieved_labels = y_train[indices]  # shape: (n_test, max_k)
+    retrieved_labels = y_train[indices]
     metrics = _compute_retrieval_scores(retrieved_labels, y_test, k_list, prefix="")
 
-    # Per-class MitM-only retrieval metrics (avoiding benign-majority inflation)
     mitm_mask = y_test == 1
-    mitm_metrics = _compute_retrieval_scores(
-        retrieved_labels[mitm_mask], y_test[mitm_mask], k_list, prefix="MitM_"
+    metrics.update(
+        _compute_retrieval_scores(
+            retrieved_labels[mitm_mask], y_test[mitm_mask], k_list, prefix="MitM_"
+        )
     )
-    metrics.update(mitm_metrics)
 
-    # Also compute Benign-only metrics for completeness
     benign_mask = y_test == 0
-    benign_metrics = _compute_retrieval_scores(
-        retrieved_labels[benign_mask], y_test[benign_mask], k_list, prefix="Benign_"
+    metrics.update(
+        _compute_retrieval_scores(
+            retrieved_labels[benign_mask], y_test[benign_mask], k_list, prefix="Benign_"
+        )
     )
-    metrics.update(benign_metrics)
-
     return metrics, nn, distances, indices
 
 
@@ -79,8 +81,7 @@ def evaluate_retrieval_diagnostics(
     y_test: np.ndarray,
     k: int = 3,
 ) -> Dict[str, Any]:
-    """Audit PCA neighborhood preservation, FAISS HNSW Recall@3, and train-to-test NN distances."""
-    # 1. Exact k-NN in standardized raw space vs. PCA(16) space
+    """Audit PCA neighborhood preservation, distance-tie-aware HNSW Recall@3, and NN distances."""
     nn_raw = NearestNeighbors(n_neighbors=k, metric="euclidean", algorithm="auto")
     nn_raw.fit(X_train_scaled)
     dists_raw, idx_raw = nn_raw.kneighbors(X_test_scaled)
@@ -89,7 +90,6 @@ def evaluate_retrieval_diagnostics(
     nn_pca_exact.fit(X_train_pca)
     dists_pca, idx_pca_exact = nn_pca_exact.kneighbors(X_test_pca)
 
-    # Pooled & MitM-only retrieval metrics in PCA(16) space
     ret_metrics, _, _, _ = evaluate_retrieval(
         X_train_pca, y_train, X_test_pca, y_test, k_list=(1, 3, 5)
     )
@@ -103,7 +103,7 @@ def evaluate_retrieval_diagnostics(
 
     mitm_mask = y_test == 1
 
-    # 2. FAISS HNSW Recall@3 vs Exact Brute-Force k-NN on actual held-out test set
+    # FAISS HNSW Recall@3 vs Exact Brute-Force k-NN on actual held-out test set
     X_tr_f32 = np.ascontiguousarray(X_train_pca.astype(np.float32))
     X_te_f32 = np.ascontiguousarray(X_test_pca.astype(np.float32))
     dim = X_tr_f32.shape[1]
@@ -121,13 +121,30 @@ def evaluate_retrieval_diagnostics(
         _, idx_ann = tree.query(X_te_f32, k=k)
         ann_backend = "KDTree fallback (leaf_size=40)"
 
-    recalls = np.empty(len(y_test), dtype=np.float64)
+    # Exact float64 Euclidean distances for both exact and HNSW top-k so tie-handling is exact
+    X_tr_f64 = X_train_pca.astype(np.float64)
+    X_te_f64 = X_test_pca.astype(np.float64)
+    d_exact_kth = np.linalg.norm(X_tr_f64[idx_pca_exact[:, k - 1]] - X_te_f64, axis=1)
+
+    recalls_strict = np.empty(len(y_test), dtype=np.float64)
+    recalls_dist_tie = np.empty(len(y_test), dtype=np.float64)
     for i in range(len(y_test)):
         s_exact = set(idx_pca_exact[i].tolist())
-        s_ann = set(idx_ann[i].tolist())
-        recalls[i] = len(s_exact & s_ann) / float(k)
+        ann_ids = idx_ann[i].tolist()
+        recalls_strict[i] = len(s_exact & set(ann_ids)) / float(k)
 
-    # 3. Nearest train-to-test Euclidean distance distribution (1-NN)
+        # Distance-based tie handling: valid top-k match if d <= d_exact_3rd + 1e-9
+        valid_hits = 0
+        seen_ids = set()
+        for nid in ann_ids:
+            if nid < 0 or nid in seen_ids:
+                continue
+            seen_ids.add(nid)
+            d_ann = float(np.linalg.norm(X_tr_f64[nid] - X_te_f64[i]))
+            if (nid in s_exact) or (d_ann <= d_exact_kth[i] + 1e-9):
+                valid_hits += 1
+        recalls_dist_tie[i] = min(valid_hits, k) / float(k)
+
     nn1_scaled = dists_raw[:, 0]
     nn1_pca = dists_pca[:, 0]
 
@@ -157,23 +174,159 @@ def evaluate_retrieval_diagnostics(
         if np.any(mitm_mask)
         else float("nan"),
         "ann_backend": ann_backend,
-        "faiss_hnsw_recall_at_3_vs_exact": round(float(recalls.mean()), 4),
-        "faiss_hnsw_recall_at_3_mitm": round(float(recalls[mitm_mask].mean()), 4)
+        "faiss_hnsw_recall_at_3_distance_tie_aware": round(float(recalls_dist_tie.mean()), 4),
+        "faiss_hnsw_recall_at_3_distance_tie_aware_mitm": round(
+            float(recalls_dist_tie[mitm_mask].mean()), 4
+        )
         if np.any(mitm_mask)
         else float("nan"),
+        "faiss_hnsw_recall_at_3_strict_index": round(float(recalls_strict.mean()), 4),
         "nearest_train_to_test_dist_scaled": {
             "min": round(float(np.min(nn1_scaled)), 6),
             "p05": round(float(np.percentile(nn1_scaled, 5)), 6),
             "median": round(float(np.median(nn1_scaled)), 6),
             "p95": round(float(np.percentile(nn1_scaled, 95)), 6),
+            "pct_within_0_01": round(float((nn1_scaled <= 0.01).mean()), 6),
         },
         "nearest_train_to_test_dist_pca16": {
             "min": round(float(np.min(nn1_pca)), 6),
             "p05": round(float(np.percentile(nn1_pca, 5)), 6),
             "median": round(float(np.median(nn1_pca)), 6),
             "p95": round(float(np.percentile(nn1_pca, 95)), 6),
+            "pct_within_0_01": round(float((nn1_pca <= 0.01).mean()), 6),
         },
     }
+
+
+def evaluate_selective_prediction(
+    system_name: str,
+    rf_probs: np.ndarray,
+    val_threshold: float,
+    y_test: np.ndarray,
+    X_train_pca: np.ndarray,
+    y_train: np.ndarray,
+    X_test_pca: np.ndarray,
+    coverages: Iterable[float] = (0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00),
+    k: int = 3,
+) -> pd.DataFrame:
+    """Compare selective prediction (coverage vs error & F1) across RF, Retrieval, and Combined."""
+    nn = NearestNeighbors(n_neighbors=k, metric="euclidean", algorithm="auto")
+    nn.fit(X_train_pca)
+    dists, nbrs = nn.kneighbors(X_test_pca)
+
+    nbr_labels = y_train[nbrs]  # (n_test, k)
+    mean_dist = dists.mean(axis=1)
+    # Normalize mean distance into [0, 1] using rank percentiles (robust to outliers)
+    dist_rank_norm = pd.Series(mean_dist).rank(pct=True).values
+
+    # RF predictions using validation-tuned threshold
+    rf_preds = (rf_probs >= val_threshold).astype(int)
+    rf_margin = np.abs(rf_probs - 0.5)
+
+    # Retrieval-only predictions & confidence score:
+    # Majority vote of top-k neighbors; higher agreement + smaller distance = higher confidence
+    nbr_mitm_frac = nbr_labels.mean(axis=1)
+    ret_preds = (nbr_mitm_frac >= 0.5).astype(int)
+    nbr_self_agree = np.maximum(nbr_mitm_frac, 1.0 - nbr_mitm_frac)  # 1.0 if 3/3 agree, 0.667 if 2/3
+    ret_score = nbr_self_agree - 0.5 * dist_rank_norm
+
+    # Combined score: RF confidence margin + fraction of top-k neighbors agreeing with RF prediction
+    nbr_agree_with_rf = (nbr_labels == rf_preds[:, None]).mean(axis=1)
+    combined_score = (2.0 * rf_margin) + nbr_agree_with_rf - 0.15 * dist_rank_norm
+
+    strategies = [
+        ("RF Confidence Margin |p - 0.5|", rf_margin, rf_preds),
+        ("Retrieval-Only (Top-3 Agreement + Distance)", ret_score, ret_preds),
+        ("Combined (RF Confidence + Neighbor Agreement)", combined_score, rf_preds),
+    ]
+
+    n_total = len(y_test)
+    rows: List[Dict[str, Any]] = []
+    for strat_name, score_vec, pred_vec in strategies:
+        order = np.argsort(-score_vec, kind="mergesort")
+        for cov in coverages:
+            n_keep = max(1, int(round(cov * n_total)))
+            sel = order[:n_keep]
+            yt = y_test[sel]
+            yp = pred_vec[sel]
+            err = float((yt != yp).mean())
+            f1_v = float(f1_score(yt, yp, zero_division=0))
+            prec_v = float(precision_score(yt, yp, zero_division=0))
+            rec_v = float(recall_score(yt, yp, zero_division=0))
+            rows.append(
+                {
+                    "System": system_name,
+                    "Strategy": strat_name,
+                    "Target_Coverage": round(float(cov), 2),
+                    "Actual_Coverage": round(float(n_keep / n_total), 4),
+                    "N_Accepted": int(n_keep),
+                    "MitM_Count_Accepted": int((yt == 1).sum()),
+                    "Error_Rate": round(err, 4),
+                    "F1_Accepted": round(f1_v, 4),
+                    "Precision_Accepted": round(prec_v, 4),
+                    "Recall_Accepted": round(rec_v, 4),
+                }
+            )
+
+    return pd.DataFrame(rows)
+
+
+def plot_selective_prediction(df_sel: pd.DataFrame, out_path: Path) -> None:
+    """Save 300-DPI 2x2 figure showing Coverage vs Error Rate and Coverage vs F1 for System A & B."""
+    systems = ["System A", "System B"]
+    style_map = {
+        "RF Confidence Margin |p - 0.5|": ("#1f5a99", "o", "-"),
+        "Retrieval-Only (Top-3 Agreement + Distance)": ("#c05621", "s", "--"),
+        "Combined (RF Confidence + Neighbor Agreement)": ("#059669", "^", "-"),
+    }
+
+    fig, axes = plt.subplots(2, 2, figsize=(11.5, 7.6), sharex=True)
+    for col_i, sys_name in enumerate(systems):
+        sub = df_sel[df_sel["System"] == sys_name]
+        ax_err = axes[0, col_i]
+        ax_f1 = axes[1, col_i]
+
+        for strat, (color, marker, ls) in style_map.items():
+            s = sub[sub["Strategy"] == strat]
+            ax_err.plot(
+                s["Target_Coverage"] * 100.0,
+                s["Error_Rate"],
+                color=color,
+                marker=marker,
+                linestyle=ls,
+                linewidth=2.0,
+                markersize=4.5,
+                label=strat,
+            )
+            ax_f1.plot(
+                s["Target_Coverage"] * 100.0,
+                s["F1_Accepted"],
+                color=color,
+                marker=marker,
+                linestyle=ls,
+                linewidth=2.0,
+                markersize=4.5,
+                label=strat,
+            )
+
+        ax_err.set_title(f"{sys_name} — Risk-Coverage (Error Rate)", fontsize=10.5, fontweight="bold")
+        ax_err.set_ylabel("Error Rate (Lower is Better)", fontsize=9.5)
+        ax_err.grid(True, linestyle="--", alpha=0.35)
+        ax_err.spines["top"].set_visible(False)
+        ax_err.spines["right"].set_visible(False)
+
+        ax_f1.set_title(f"{sys_name} — Selective F1 vs. Coverage", fontsize=10.5, fontweight="bold")
+        ax_f1.set_xlabel("Coverage (% Alerts Automated)", fontsize=9.5)
+        ax_f1.set_ylabel("Accepted F1 (Higher is Better)", fontsize=9.5)
+        ax_f1.grid(True, linestyle="--", alpha=0.35)
+        ax_f1.spines["top"].set_visible(False)
+        ax_f1.spines["right"].set_visible(False)
+
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=3, frameon=True, fontsize=8.8, bbox_to_anchor=(0.5, 1.02))
+    plt.tight_layout(rect=[0, 0, 1, 0.95])
+    plt.savefig(out_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
 
 class SklearnAutoencoder:
@@ -212,11 +365,7 @@ def benchmark_latency(
     n_queries: int = 100,
     random_state: int = 42,
 ) -> pd.DataFrame:
-    """Benchmark per-query latency (ms) for Brute-Force k-NN vs. FAISS HNSW (or KDTree fallback).
-
-    Note: The stress-test index up to 100,000 alerts is constructed by bootstrap-resampling
-    16-D training embeddings with small Gaussian jitter (sigma = 1e-3).
-    """
+    """Benchmark per-query latency (ms) for Brute-Force k-NN vs. FAISS HNSW (or KDTree fallback)."""
     rng = np.random.default_rng(random_state)
     X_base = np.ascontiguousarray(X_base.astype(np.float32))
     dim = X_base.shape[1]
@@ -242,14 +391,12 @@ def benchmark_latency(
             X_base[sample_idx] + rng.normal(0.0, 1e-3, size=(size, dim)).astype(np.float32)
         )
 
-        # 1. Brute-force exact L2 k-NN (O(N))
         nn_brute = NearestNeighbors(n_neighbors=k, algorithm="brute", metric="euclidean")
         nn_brute.fit(corpus)
         t0 = time.perf_counter()
         nn_brute.kneighbors(queries)
         brute_ms = ((time.perf_counter() - t0) * 1000.0) / len(queries)
 
-        # 2. Sub-linear ANN: FAISS HNSW (or KDTree fallback)
         if has_faiss:
             index = faiss.IndexHNSWFlat(dim, 32)
             index.hnsw.efSearch = 32
@@ -316,14 +463,12 @@ def measure_end_to_end_latency(
 
     explainer = shap.TreeExplainer(rf_model)
 
-    # Warmup call so caches/thread pools are initialized before timing
     warm = X_test_raw[:1]
     warm_pca = pca.transform(scaler.transform(warm))
     _query_ann(warm_pca)
     rf_model.predict_proba(warm)
     explainer.shap_values(warm, check_additivity=False)
 
-    # 1. Single-alert (batch=1) sequential timing
     n_trials = min(n_single_trials, len(X_test_raw))
     single_idx = rng.choice(len(X_test_raw), size=n_trials, replace=False)
 
@@ -349,7 +494,6 @@ def measure_end_to_end_latency(
 
     t_e2e = [a + b + c + d for a, b, c, d in zip(t_pca, t_ann, t_rf, t_shap)]
 
-    # 2. Batch (batch=500) timing
     eff_batch = min(batch_size, len(X_test_raw))
     batch_idx = rng.choice(len(X_test_raw), size=eff_batch, replace=False)
     xb = X_test_raw[batch_idx]

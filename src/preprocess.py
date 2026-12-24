@@ -1,9 +1,9 @@
-"""Leak-free preprocessing: numeric coercion, OHE, exact & epsilon-cluster group splits."""
+"""Leak-free preprocessing: numeric coercion, OHE, exact & true-distance epsilon-cluster group splits."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -74,6 +74,22 @@ def clean_and_coerce_features(df: pd.DataFrame) -> Tuple[pd.DataFrame, List[str]
     return df_clean, numeric_cols, categorical_cols
 
 
+def prepare_uncoerced_features(df: pd.DataFrame) -> Tuple[pd.DataFrame, List[str], List[str]]:
+    """Prepare raw uncoerced features (Stage 1 naive baseline: no pd.to_numeric coercion)."""
+    df_out = df.copy()
+    numeric_cols: List[str] = []
+    categorical_cols: List[str] = []
+    for col in df_out.columns:
+        if pd.api.types.is_numeric_dtype(df_out[col]):
+            s = pd.to_numeric(df_out[col], errors="coerce")
+            df_out[col] = s.replace([np.inf, -np.inf], np.nan).fillna(0.0).astype(np.float32)
+            numeric_cols.append(col)
+        else:
+            df_out[col] = df_out[col].fillna("missing").astype(str)
+            categorical_cols.append(col)
+    return df_out, numeric_cols, categorical_cols
+
+
 def audit_zero_overlap_features(df_clean: pd.DataFrame, y: np.ndarray) -> List[str]:
     """Flag any column whose unique values have zero overlap between Benign (0) and MitM (1)."""
     flagged = []
@@ -130,9 +146,12 @@ def _fit_transform_on_indices(
     stds = X_train_raw.std(axis=0)
     keep_mask = stds > 1e-6
     n_zero_var_dropped = int((~keep_mask).sum())
-    X_train_raw = X_train_raw[:, keep_mask]
-    X_test_raw = X_test_raw[:, keep_mask]
-    feature_names = [f for f, keep in zip(raw_names, keep_mask) if keep]
+    if np.any(keep_mask):
+        X_train_raw = X_train_raw[:, keep_mask]
+        X_test_raw = X_test_raw[:, keep_mask]
+        feature_names = [f for f, keep in zip(raw_names, keep_mask) if keep]
+    else:
+        feature_names = raw_names
 
     # Standardize strictly on train
     scaler = StandardScaler()
@@ -140,7 +159,7 @@ def _fit_transform_on_indices(
     X_test_scaled = scaler.transform(X_test_raw).astype(np.float32)
 
     # PCA for compact retrieval embedding (Branch 1)
-    effective_pca = min(n_pca, X_train_scaled.shape[1])
+    effective_pca = max(1, min(n_pca, X_train_scaled.shape[1], X_train_scaled.shape[0]))
     pca = PCA(n_components=effective_pca, random_state=random_state)
     X_train_pca = pca.fit_transform(X_train_scaled).astype(np.float32)
     X_test_pca = pca.transform(X_test_scaled).astype(np.float32)
@@ -170,32 +189,17 @@ def _fit_transform_on_indices(
     )
 
 
-def compute_epsilon_near_duplicate_groups(
+def _standardize_unique_rows(
     df_clean: pd.DataFrame,
     numeric_cols: List[str],
     categorical_cols: List[str],
-    eps: float = 0.01,
-    round_decimals: int = 2,
-) -> np.ndarray:
-    """Cluster exact and near-duplicate rows (Euclidean distance <= eps in standardized space).
-
-    Combines:
-      1) Exact-row deduplication.
-      2) Quantized 2-decimal grid bucket grouping (merges arbitrarily dense clusters in O(N)).
-      3) Bounded-k exact L2 neighbor search (dist <= eps) + connected components to catch
-         boundary-straddling near-duplicates (e.g., d = 0.0002).
-    Grouping is used strictly to prevent near-duplicate leakage across train/test splits;
-    model scalers/encoders are still fit strictly on train_idx afterward.
-    """
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Deduplicate exact rows and return (exact_groups, U_scaled float32 matrix)."""
     row_hashes = pd.util.hash_pandas_object(df_clean, index=False)
     exact_groups, uniques_pos = pd.factorize(row_hashes)
     n_unique = len(uniques_pos)
 
-    # Pick one representative row per exact fingerprint
-    first_idx = np.empty(n_unique, dtype=int)
-    # Vectorized first occurrence lookup
-    seen_order = pd.Series(np.arange(len(df_clean))).groupby(exact_groups).first().values
-    first_idx[:] = seen_order
+    first_idx = pd.Series(np.arange(len(df_clean))).groupby(exact_groups).first().values
     df_u = df_clean.iloc[first_idx].reset_index(drop=True)
 
     transformers = []
@@ -214,93 +218,117 @@ def compute_epsilon_near_duplicate_groups(
     U_raw = ct.fit_transform(df_u).astype(np.float32)
     stds = U_raw.std(axis=0)
     keep = stds > 1e-6
-    if keep.sum() == 0:
-        return exact_groups.astype(int)
+    if not np.any(keep):
+        return exact_groups.astype(int), np.zeros((n_unique, 1), dtype=np.float32)
     U_raw = U_raw[:, keep]
     U_scaled = StandardScaler().fit_transform(U_raw).astype(np.float32)
-    U_scaled = np.ascontiguousarray(U_scaled)
-
-    rows_edges: List[np.ndarray] = []
-    cols_edges: List[np.ndarray] = []
-
-    # Step A: Rounded-grid bucket edges (connects all points sharing rounded 2-dec coordinates)
-    U_round = np.round(U_scaled, decimals=round_decimals)
-    round_hashes = pd.util.hash_pandas_object(pd.DataFrame(U_round), index=False).values
-    bucket_ids, _ = pd.factorize(round_hashes)
-    order = np.argsort(bucket_ids, kind="mergesort")
-    sorted_b = bucket_ids[order]
-    same_b = sorted_b[:-1] == sorted_b[1:]
-    if np.any(same_b):
-        rows_edges.append(order[:-1][same_b])
-        cols_edges.append(order[1:][same_b])
-
-    # Step B: Exact L2 neighbor search (dist <= eps) to merge boundary-straddling near-dups
-    k_search = min(32, n_unique)
-    eps_sq = float(eps * eps)
-    try:
-        import faiss  # type: ignore
-
-        index = faiss.IndexFlatL2(U_scaled.shape[1])
-        index.add(U_scaled)
-        dists_sq, nbrs = index.search(U_scaled, k_search)
-        mask = (dists_sq <= eps_sq) & (nbrs >= 0)
-        src_nodes, col_pos = np.where(mask)
-        dst_nodes = nbrs[src_nodes, col_pos]
-        non_self = src_nodes != dst_nodes
-        if np.any(non_self):
-            rows_edges.append(src_nodes[non_self])
-            cols_edges.append(dst_nodes[non_self])
-    except Exception:
-        nn = NearestNeighbors(n_neighbors=k_search, metric="euclidean", n_jobs=-1)
-        nn.fit(U_scaled)
-        dists, nbrs = nn.kneighbors(U_scaled)
-        mask = dists <= eps
-        src_nodes, col_pos = np.where(mask)
-        dst_nodes = nbrs[src_nodes, col_pos]
-        non_self = src_nodes != dst_nodes
-        if np.any(non_self):
-            rows_edges.append(src_nodes[non_self])
-            cols_edges.append(dst_nodes[non_self])
-
-    if rows_edges:
-        r_all = np.concatenate(rows_edges)
-        c_all = np.concatenate(cols_edges)
-        data_ones = np.ones(len(r_all), dtype=np.int8)
-        adj = csr_matrix((data_ones, (r_all, c_all)), shape=(n_unique, n_unique))
-        n_comp, comp_labels = connected_components(adj, directed=False)
-        # Safety check against degenerate giant-component collapse
-        if n_comp >= 10:
-            return comp_labels[exact_groups].astype(int)
-
-    return exact_groups.astype(int)
+    return exact_groups.astype(int), np.ascontiguousarray(U_scaled)
 
 
-def group_aware_split_and_transform(
-    df: pd.DataFrame,
+def _true_radius_edges(
+    U_scaled: np.ndarray,
+    max_radius: float,
+    chunk_size: int = 2048,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute exact Euclidean radius neighbor edges (src, dst, dist) using NearestNeighbors(radius=...)."""
+    n_unique = U_scaled.shape[0]
+    nn = NearestNeighbors(radius=max_radius, metric="euclidean", algorithm="auto", n_jobs=-1)
+    nn.fit(U_scaled)
+
+    src_list: List[np.ndarray] = []
+    dst_list: List[np.ndarray] = []
+    dist_list: List[np.ndarray] = []
+
+    for start in range(0, n_unique, chunk_size):
+        end = min(start + chunk_size, n_unique)
+        dists_batch, nbrs_batch = nn.radius_neighbors(
+            U_scaled[start:end], radius=max_radius, return_distance=True
+        )
+        for local_i, (d_arr, nb_arr) in enumerate(zip(dists_batch, nbrs_batch)):
+            if len(nb_arr) <= 1:
+                continue
+            u = start + local_i
+            mask = nb_arr > u  # Upper triangle only; undirected connected_components symmetrizes
+            if np.any(mask):
+                nb_keep = nb_arr[mask]
+                src_list.append(np.full(len(nb_keep), u, dtype=np.int32))
+                dst_list.append(nb_keep.astype(np.int32))
+                dist_list.append(d_arr[mask].astype(np.float32))
+
+    if not src_list:
+        return (
+            np.empty(0, dtype=np.int32),
+            np.empty(0, dtype=np.int32),
+            np.empty(0, dtype=np.float32),
+        )
+    return np.concatenate(src_list), np.concatenate(dst_list), np.concatenate(dist_list)
+
+
+def compute_multi_epsilon_groups(
+    df_clean: pd.DataFrame,
+    numeric_cols: List[str],
+    categorical_cols: List[str],
+    eps_list: Iterable[float],
+) -> Dict[float, np.ndarray]:
+    """Compute TRUE Euclidean distance-based connected-component clusters for multiple eps values.
+
+    Uses NearestNeighbors(radius=max_eps) once and filters exact Euclidean distances (dist <= eps)
+    into scipy.sparse.csgraph.connected_components — zero grid-rounding approximation.
+    """
+    eps_vals = sorted(set(float(e) for e in eps_list))
+    max_eps = max(eps_vals)
+    exact_groups, U_scaled = _standardize_unique_rows(df_clean, numeric_cols, categorical_cols)
+    n_unique = U_scaled.shape[0]
+
+    src_all, dst_all, dist_all = _true_radius_edges(U_scaled, max_radius=max_eps)
+
+    out: Dict[float, np.ndarray] = {}
+    for eps in eps_vals:
+        if len(dist_all) == 0:
+            out[eps] = exact_groups.copy()
+            continue
+        mask = dist_all <= eps
+        if not np.any(mask):
+            out[eps] = exact_groups.copy()
+            continue
+        r = src_all[mask]
+        c = dst_all[mask]
+        ones = np.ones(len(r), dtype=np.int8)
+        adj = csr_matrix((ones, (r, c)), shape=(n_unique, n_unique))
+        _, comp_labels = connected_components(adj, directed=False)
+        out[eps] = comp_labels[exact_groups].astype(int)
+    return out
+
+
+def compute_epsilon_near_duplicate_groups(
+    df_clean: pd.DataFrame,
+    numeric_cols: List[str],
+    categorical_cols: List[str],
+    eps: float = 0.01,
+) -> np.ndarray:
+    """Compute TRUE Euclidean distance-based connected-component clusters at radius=eps."""
+    return compute_multi_epsilon_groups(
+        df_clean, numeric_cols, categorical_cols, eps_list=[eps]
+    )[float(eps)]
+
+
+def split_with_precomputed_groups(
+    df_clean: pd.DataFrame,
+    numeric_cols: List[str],
+    categorical_cols: List[str],
     y: np.ndarray,
+    groups: np.ndarray,
     test_size: float = 0.30,
     n_pca: int = 16,
     random_state: int = 42,
-    dedup_mode: str = "exact",
-    eps: float = 0.01,
+    zero_overlap_warnings: Optional[List[str]] = None,
+    split_mode: str = "exact_group",
 ) -> PreparedData:
-    """Perform group-aware split ('exact' or 'epsilon' near-duplicate clustered) and train-only transforms."""
-    df_clean, numeric_cols, categorical_cols = clean_and_coerce_features(df)
-    zero_overlap_warnings = audit_zero_overlap_features(df_clean, y)
-
+    """Split using precomputed group labels and fit all transforms strictly on train_idx."""
     row_hashes = pd.util.hash_pandas_object(df_clean, index=False)
-    if dedup_mode == "epsilon":
-        groups = compute_epsilon_near_duplicate_groups(
-            df_clean, numeric_cols, categorical_cols, eps=eps
-        )
-        split_mode = f"epsilon_cluster_group(eps={eps})"
-    else:
-        groups = pd.factorize(row_hashes)[0]
-        split_mode = "exact_group"
 
-    # Ensure deterministic group split containing both classes in train and test
     train_idx = test_idx = None
-    for offset in range(10):
+    for offset in range(15):
         gss = GroupShuffleSplit(
             n_splits=1, test_size=test_size, random_state=random_state + offset
         )
@@ -312,7 +340,7 @@ def group_aware_split_and_transform(
         gss = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state)
         train_idx, test_idx = next(gss.split(df_clean, y, groups=groups))
 
-    # Hard assertion: zero exact-row leakage AND zero group leakage across train/test
+    # Hard assertions: zero exact-row leakage AND zero group leakage
     train_hash_set = set(row_hashes.iloc[train_idx].values)
     leak_count = int(sum(1 for h in row_hashes.iloc[test_idx].values if h in train_hash_set))
     assert leak_count == 0, f"CRITICAL: {leak_count} duplicate rows leaked into test set!"
@@ -336,6 +364,56 @@ def group_aware_split_and_transform(
     )
 
 
+def group_aware_split_and_transform(
+    df: pd.DataFrame,
+    y: np.ndarray,
+    test_size: float = 0.30,
+    n_pca: int = 16,
+    random_state: int = 42,
+    dedup_mode: str = "exact",
+    eps: float = 0.01,
+    coerce_numeric: bool = True,
+    precomputed_groups: Optional[np.ndarray] = None,
+) -> PreparedData:
+    """Perform group-aware split ('exact' or true Euclidean 'epsilon') and train-only transforms."""
+    if coerce_numeric:
+        df_clean, numeric_cols, categorical_cols = clean_and_coerce_features(df)
+    else:
+        df_clean, numeric_cols, categorical_cols = prepare_uncoerced_features(df)
+
+    zero_overlap_warnings = audit_zero_overlap_features(df_clean, y)
+
+    if precomputed_groups is not None:
+        groups = np.asarray(precomputed_groups, dtype=int)
+        split_mode = (
+            f"true_distance_epsilon_cluster(eps={eps})"
+            if dedup_mode == "epsilon"
+            else "exact_group"
+        )
+    elif dedup_mode == "epsilon":
+        groups = compute_epsilon_near_duplicate_groups(
+            df_clean, numeric_cols, categorical_cols, eps=eps
+        )
+        split_mode = f"true_distance_epsilon_cluster(eps={eps})"
+    else:
+        row_hashes = pd.util.hash_pandas_object(df_clean, index=False)
+        groups = pd.factorize(row_hashes)[0]
+        split_mode = "exact_group"
+
+    return split_with_precomputed_groups(
+        df_clean=df_clean,
+        numeric_cols=numeric_cols,
+        categorical_cols=categorical_cols,
+        y=y,
+        groups=groups,
+        test_size=test_size,
+        n_pca=n_pca,
+        random_state=random_state,
+        zero_overlap_warnings=zero_overlap_warnings,
+        split_mode=split_mode,
+    )
+
+
 def random_split_and_transform(
     df: pd.DataFrame,
     y: np.ndarray,
@@ -349,24 +427,15 @@ def random_split_and_transform(
         df_clean, numeric_cols, categorical_cols = clean_and_coerce_features(df)
         split_mode = "random_coerced"
     else:
-        df_clean = df.copy()
-        numeric_cols = []
-        categorical_cols = []
-        for col in df_clean.columns:
-            if pd.api.types.is_numeric_dtype(df_clean[col]):
-                s = pd.to_numeric(df_clean[col], errors="coerce")
-                df_clean[col] = s.replace([np.inf, -np.inf], np.nan).fillna(0.0).astype(np.float32)
-                numeric_cols.append(col)
-            else:
-                df_clean[col] = df_clean[col].fillna("missing").astype(str)
-                categorical_cols.append(col)
+        df_clean, numeric_cols, categorical_cols = prepare_uncoerced_features(df)
         split_mode = "naive_random_unstripped"
 
     idx = np.arange(len(df_clean))
     train_idx, test_idx = train_test_split(
         idx, test_size=test_size, stratify=y, random_state=random_state
     )
-    groups = np.arange(len(df_clean))
+    row_hashes = pd.util.hash_pandas_object(df_clean, index=False)
+    groups = pd.factorize(row_hashes)[0]
     return _fit_transform_on_indices(
         df_clean=df_clean,
         numeric_cols=numeric_cols,
@@ -419,8 +488,9 @@ def drop_shortcut_columns_from_prepared(
     ohe_drop_prefixes: Tuple[str, ...] = (),
     n_pca: int = 16,
     random_state: int = 42,
+    coerce_numeric: bool = True,
 ) -> Tuple[PreparedData, List[str]]:
-    """Stage 5 ablation: drop shortcut columns while preserving the EXACT train/test indices."""
+    """Drop shortcut columns while preserving the EXACT train/test indices."""
     dropped_cols: List[str] = []
     keep_cols: List[str] = []
     for c in df.columns:
@@ -431,7 +501,10 @@ def drop_shortcut_columns_from_prepared(
             keep_cols.append(c)
 
     df_sub = df[keep_cols].copy()
-    df_clean, numeric_cols, categorical_cols = clean_and_coerce_features(df_sub)
+    if coerce_numeric:
+        df_clean, numeric_cols, categorical_cols = clean_and_coerce_features(df_sub)
+    else:
+        df_clean, numeric_cols, categorical_cols = prepare_uncoerced_features(df_sub)
 
     full_groups = np.empty(len(df_clean), dtype=int)
     full_groups[base_data.train_idx] = base_data.groups_train
@@ -450,7 +523,6 @@ def drop_shortcut_columns_from_prepared(
         split_mode=f"{base_data.split_mode}+shortcut_ablated",
     )
 
-    # Also drop any residual OHE columns matching forbidden zero-flag prefixes (e.g., tcp.flags_0)
     if ohe_drop_prefixes:
         keep_mask = []
         for fname in prep.feature_names:
@@ -471,7 +543,7 @@ def drop_shortcut_columns_from_prepared(
             prep.scaler = StandardScaler()
             prep.X_train_scaled = prep.scaler.fit_transform(prep.X_train_raw).astype(np.float32)
             prep.X_test_scaled = prep.scaler.transform(prep.X_test_raw).astype(np.float32)
-            eff_pca = min(n_pca, prep.X_train_scaled.shape[1])
+            eff_pca = max(1, min(n_pca, prep.X_train_scaled.shape[1], prep.X_train_scaled.shape[0]))
             prep.pca = PCA(n_components=eff_pca, random_state=random_state)
             prep.X_train_pca = prep.pca.fit_transform(prep.X_train_scaled).astype(np.float32)
             prep.X_test_pca = prep.pca.transform(prep.X_test_scaled).astype(np.float32)

@@ -1,4 +1,4 @@
-"""Branch 2: Raw-feature Random Forest classification, TreeExplainer SHAP, and SOC Triage Cards."""
+"""Branch 2: Unified GroupKFold-tuned Random Forest, TreeExplainer SHAP, and SOC Triage Cards."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Tuple
 import numpy as np
 import pandas as pd
 import shap
+from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import GridSearchCV, GroupKFold
 from sklearn.neighbors import NearestNeighbors
@@ -36,16 +37,27 @@ def _extract_positive_shap(shap_values: Any) -> np.ndarray:
     return arr
 
 
-def train_and_explain_rf(
+def extract_rf_hyperparameters(rf: RandomForestClassifier) -> Dict[str, Any]:
+    """Extract exact Random Forest hyperparameters for reproducibility logging."""
+    params = rf.get_params()
+    return {
+        "n_estimators": int(params["n_estimators"]),
+        "max_depth": None if params["max_depth"] is None else int(params["max_depth"]),
+        "min_samples_leaf": int(params["min_samples_leaf"]),
+        "min_samples_split": int(params["min_samples_split"]),
+        "max_features": params["max_features"],
+        "class_weight": params["class_weight"],
+        "random_state": params["random_state"],
+    }
+
+
+def tune_rf_with_groupkfold(
     X_train_raw: np.ndarray,
     y_train: np.ndarray,
-    X_test_raw: np.ndarray,
-    feature_names: List[str],
     groups_train: np.ndarray,
-    max_shap_samples: int = 400,
     random_state: int = 42,
-) -> Tuple[RandomForestClassifier, pd.DataFrame, np.ndarray, np.ndarray]:
-    """Train Random Forest on raw named features with GroupKFold CV and compute raw-feature SHAP."""
+) -> Tuple[RandomForestClassifier, float]:
+    """Tune Random Forest once via 5-fold GroupKFold GridSearchCV; return fitted best_rf & CV F1."""
     param_grid = {
         "n_estimators": [100, 150],
         "max_depth": [10, 20, None],
@@ -64,15 +76,23 @@ def train_and_explain_rf(
         n_jobs=-1,
     )
     grid.fit(X_train_raw, y_train, groups=groups_train)
-    best_rf: RandomForestClassifier = grid.best_estimator_
+    return grid.best_estimator_, float(grid.best_score_)
 
-    # Compute SHAP on a deterministic subsample of X_test_raw for speed and reproducibility
+
+def compute_shap_for_rf(
+    rf_model: RandomForestClassifier,
+    X_test_raw: np.ndarray,
+    feature_names: List[str],
+    max_shap_samples: int = 400,
+    random_state: int = 42,
+) -> Tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+    """Compute raw-feature TreeExplainer SHAP values on a deterministic held-out subsample."""
     rng = np.random.default_rng(random_state)
     n_eval = min(max_shap_samples, len(X_test_raw))
     shap_idx = np.sort(rng.choice(len(X_test_raw), size=n_eval, replace=False))
     X_shap = X_test_raw[shap_idx]
 
-    explainer = shap.TreeExplainer(best_rf)
+    explainer = shap.TreeExplainer(rf_model)
     raw_shap = explainer.shap_values(X_shap, check_additivity=False)
     shap_pos = _extract_positive_shap(raw_shap)
 
@@ -81,6 +101,35 @@ def train_and_explain_rf(
         pd.DataFrame({"Feature": feature_names, "Mean_Abs_SHAP": mean_abs_shap})
         .sort_values("Mean_Abs_SHAP", ascending=False)
         .reset_index(drop=True)
+    )
+    return shap_df, shap_pos, shap_idx
+
+
+def train_and_explain_rf(
+    X_train_raw: np.ndarray,
+    y_train: np.ndarray,
+    X_test_raw: np.ndarray,
+    feature_names: List[str],
+    groups_train: np.ndarray,
+    max_shap_samples: int = 400,
+    random_state: int = 42,
+    rf_template: RandomForestClassifier | None = None,
+) -> Tuple[RandomForestClassifier, pd.DataFrame, np.ndarray, np.ndarray]:
+    """Fit unified RF (or tune via GroupKFold if no template provided) and compute raw-feature SHAP."""
+    if rf_template is not None:
+        best_rf = clone(rf_template)
+        best_rf.fit(X_train_raw, y_train)
+    else:
+        best_rf, _ = tune_rf_with_groupkfold(
+            X_train_raw, y_train, groups_train, random_state=random_state
+        )
+
+    shap_df, shap_pos, shap_idx = compute_shap_for_rf(
+        best_rf,
+        X_test_raw,
+        feature_names,
+        max_shap_samples=max_shap_samples,
+        random_state=random_state,
     )
     return best_rf, shap_df, shap_pos, shap_idx
 
@@ -96,7 +145,7 @@ def generate_triage_card(
     shap_pos: np.ndarray,
     shap_idx: np.ndarray,
     feature_names: List[str],
-    split_description: str = "Stage 4: Near-duplicate epsilon-clustered GroupShuffleSplit (eps=0.01)",
+    split_description: str = "Stage 4: True Euclidean distance epsilon-clustered split (eps=0.01)",
 ) -> Dict[str, Any]:
     """Generate a concrete SOC Triage Card for a held-out true-positive MitM alert."""
     preds = rf_model.predict(X_test_raw[shap_idx])

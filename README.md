@@ -7,7 +7,7 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-*Official reproducible implementation for **"Similarity-Based Incident Triage for Man-in-the-Middle Attacks Using Explainable Machine Learning."***
+*Official reproducible Sprint 1 (v3) IEEE implementation for **"Similarity-Based Incident Triage for Man-in-the-Middle Attacks Using Explainable Machine Learning."***
 
 </div>
 
@@ -19,26 +19,22 @@ To prevent dimensionality reduction from degrading classification accuracy or ob
 
 ```mermaid
 flowchart LR
-    A["Raw Network Telemetry<br/>(Edge-IIoTset / CIC MitM)"] --> B["Leak-Free Preprocessing<br/>(Numeric Coercion + Train-Only OHE/Scaler<br/>+ Exact & Epsilon-Cluster Group Splits)"]
+    A["Raw Network Telemetry<br/>(Edge-IIoTset / CIC MitM)"] --> B["Leak-Free Preprocessing<br/>(Numeric Coercion + Train-Only OHE/Scaler<br/>+ True-Distance Epsilon Clustering)"]
     B --> C["Branch 1: Historical Retrieval<br/>PCA(16) + Euclidean k-NN / FAISS HNSW"]
-    B --> D["Branch 2: Explainable Classification<br/>Raw-Feature Random Forest + TreeExplainer SHAP"]
+    B --> D["Branch 2: Explainable Classification<br/>Unified Raw-Feature RF + TreeExplainer SHAP"]
     C --> E["SOC Triage Card<br/>Confidence + Top-3 Similar Cases<br/>+ Top-3 SHAP Drivers + SIEM/DAI Playbook"]
     D --> E
 ```
 
-1. **Leak-Free Preprocessing & 5-Stage Progressive Audit (`src/preprocess.py`, `src/evaluate.py`)**
-   - Strict numeric coercion (`pd.to_numeric`) prior to merging attack/benign CSVs to eliminate string-vs-float (`"0"` vs. `"0.0"`) encoding artifacts.
-   - `OneHotEncoder` and `StandardScaler` fit strictly on the training split.
-   - Exact-fingerprint **`GroupShuffleSplit`** (Stage 3), near-duplicate **$\epsilon$-clustered group split** ($\epsilon = 0.01$, Stage 4), and **indirect-shortcut ablation** (Stage 5) audited side-by-side against naive random splits (Stages 1–2).
-2. **Branch 1 — Per-Class MitM Retrieval & Index Fidelity (`src/retrieval.py`)**
-   - Reports **MitM-only** `Precision@1`, `Precision@3`, and `MRR` separately from pooled metrics.
-   - Measures **Raw-space vs. PCA(16) Top-3 Jaccard overlap**, **FAISS HNSW Recall@3 vs. Exact Brute-Force k-NN** on held-out test queries, and nearest train-to-test Euclidean distance distributions (`median`, `p05`).
-   - Benchmarks end-to-end component latency (`batch=1` and `batch=500`: `pca_transform`, `faiss_hnsw_query`, `rf_predict`, `treeshap_explain`) alongside 100k stress-test scaling (resampled 16-D embeddings with $\sigma = 10^{-3}$ Gaussian jitter).
-3. **Branch 2 — Explainable Classification, Null Baselines & Group Bootstrap (`src/explain.py`, `src/evaluate.py`)**
-   - `RandomForestClassifier` trained directly on **raw named network features** with `shap.TreeExplainer`.
-   - Benchmarked against **Majority Class**, **Depth-1 Decision Stump** (logging exact split feature & threshold), 6 supervised baselines, and ablations across **5 GroupShuffleSplit seeds** (`42, 101, 202, 303, 404`) plus a **time-ordered 70/30 split** on System B.
-   - Statistical significance evaluated via **group-level paired bootstrap** ($B = 2000$ resamples over unique test groups) with **Holm-Bonferroni** correction.
-   - Held-out **SOC Triage Card** generated strictly from the Stage 4 near-duplicate-cleaned split with SIEM/switch CAM lookup playbooks.
+1. **Unified RF Tuning & Zero-Leakage Audit (`src/preprocess.py`, `src/evaluate.py`, `src/stateful.py`)**
+   - Tunes a single `GroupKFold` Random Forest per system and reuses it identically across Table 2 (`table_leakage_audit_v3.csv`), Table 3, and Table 4 (`rf_hyperparameters.json`).
+   - Computes leak-free validation-tuned thresholds (`Val_Threshold`) strictly on an internal group-matched validation fold of the training set, reporting `RF_F1_Default05`, `RF_F1_ValTuned`, `RF_PR_AUC`, `RF_ROC_AUC`, and `PR_AUC_Lift_Over_Chance`.
+   - Replaces 2-decimal grid rounding with **true Euclidean distance-based connected-component clustering** (`NearestNeighbors(radius=eps)` + `connected_components`), sweeping $\epsilon \in \{0.001, 0.005, 0.01, 0.02, 0.05, 0.1\}$ (`epsilon_sweep.csv`, `fig_epsilon_sweep.png`), reconciling System B's chronological split (`time_split_diagnostics.json`), running isolated single-control ablations (`isolated_controls.csv`), an iterative System A TreeSHAP ablation curve (`system_a_ablation_curve.csv`), and a 10,000-flow planted-shortcut synthetic audit validation (`audit_validation_synthetic.json`).
+2. **Stateful Layer-2 / Host-Behavior Feature Experiment (`src/stateful.py`)**
+   - Logs complete raw CSV columns before stripping (`raw_columns_inventory.json`), engineers leak-free rolling-window stateful Layer-2/ARP/host features independently within train and test splits, strips all raw identifiers afterward, and evaluates stateless, stateful, combined, and arpwatch-style rule baselines on Stage 4 & Stage 5 (`stateful_arp_results.json`).
+3. **Retrieval Fidelity, Selective Prediction & Cluster Bootstrap (`src/retrieval.py`, `src/evaluate.py`)**
+   - Computes pooled & MitM-only `P@1`/`P@3`/`MRR`, Raw-vs-PCA Top-3 Jaccard overlap, **distance-tie-aware FAISS HNSW Recall@3** (`d <= d_exact_3rd + 1e-9`), and **Stage 4 selective prediction** comparing RF margin `|p - 0.5|`, retrieval-only, and combined abstention (`retrieval_selective_prediction.csv`, `fig_selective_prediction.png`).
+   - Runs **5-seed (`42, 101, 202, 303, 404`) Stage 4 cluster-level paired bootstrap (`B = 5000`)** with Holm-Bonferroni correction and explicit Monte Carlo resolution-floor reporting (`bootstrap_v3.json`).
 
 ---
 
@@ -53,34 +49,12 @@ Both public Kaggle benchmark datasets are automatically downloaded via `kagglehu
 
 ---
 
-## Verified Results Summary
-
-All tables and 300-DPI figures are saved in `results/`:
-
-| System | Precision@1 | Precision@3 | MRR | RF Accuracy | RF F1 | RF PR-AUC |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **System A** (Edge-IIoTset) | 0.9952 | 0.9950 | 0.9952 | 0.9954 | 0.9344 | 0.9608 |
-| **System B** (CIC MitM ARP Spoofing) | 0.8333 | 0.8295 | 0.8535 | 0.8502 | 0.8251 | 0.9647 |
-
-<details>
-<summary><b>View Generated 300-DPI Figures (SHAP Comparison &amp; FAISS HNSW Latency Scaling)</b></summary>
-
-<br/>
-
-![Raw-Feature SHAP Comparison](results/fig2_shap_comparison.png)
-
-![Retrieval Latency Scaling: Brute-Force k-NN vs. FAISS HNSW](results/fig3_latency_scaling.png)
-
-</details>
-
----
-
 ## Quick Start
 
 ### Option A: One-Click Google Colab (Recommended)
 1. Click the **Open in Colab** badge at the top of this README.
 2. In Colab, open the left sidebar **Secrets (key icon)** and add `KAGGLE_USERNAME` and `KAGGLE_KEY` (never hardcode credentials in code).
-3. Click **Runtime -> Run all**. All tables, peer-review JSON audits, and 300-DPI figures are exported as `mitm_results_v2.zip`.
+3. Click **Runtime -> Run all**. All v3 tables, JSON audits, and 300-DPI figures are exported as `mitm_results_v3.zip`.
 
 ### Option B: One-Click Kaggle Notebooks
 1. Click the **Open in Kaggle** badge at the top of this README.
@@ -97,7 +71,7 @@ export KAGGLE_KEY="your_api_key"
 python run_all.py
 ```
 
-To run a fast offline smoke test on synthetic data (verifying all 6 peer-review audit modules without downloading Kaggle datasets):
+Offline smoke test (verifying all 7 Sprint 1 tasks without downloading Kaggle datasets):
 ```bash
 python run_all.py --synthetic-test
 ```
@@ -111,35 +85,36 @@ mitm-xai-triage/
 ├── README.md
 ├── LICENSE
 ├── requirements.txt
-├── run_all.py                  # Single-command full reproduction & peer-review audit runner
+├── run_all.py                  # Single-command Sprint 1 (v3) reproduction runner
 ├── notebooks/
-│   └── reproduce_all.ipynb     # One-click Google Colab & Kaggle notebook (exports mitm_results_v2.zip)
+│   └── reproduce_all.ipynb     # One-click Colab & Kaggle notebook (exports mitm_results_v3.zip)
 ├── src/
-│   ├── data_loader.py          # Edge-IIoTset (all sensors) & CIC MitM loaders (+ timestamps)
-│   ├── preprocess.py           # Numeric coercion, OHE, exact & epsilon-clustered splits, shortcut ablation
-│   ├── retrieval.py            # Pooled & MitM-only P@k/MRR, Jaccard, HNSW Recall@3, e2e latency
-│   ├── explain.py              # Raw-feature RF, TreeExplainer SHAP, Stage-4 SOC Triage Cards
-│   └── evaluate.py             # 5-stage leakage audit, null/ML baselines, 5-seed + temporal, group bootstrap
-└── results/                    # Verified CSV tables, JSON audits & case studies, 300-DPI PNGs
+│   ├── data_loader.py          # Edge-IIoTset & CIC MitM loaders + raw column inventory
+│   ├── preprocess.py           # Numeric coercion, OHE, exact & true-distance radius clustering
+│   ├── stateful.py             # Rolling Layer-2/ARP stateful features + planted-shortcut synthetic audit
+│   ├── retrieval.py            # MitM-only P@k/MRR, tie-aware HNSW Recall@3, selective prediction, latency
+│   ├── explain.py              # Unified GroupKFold RF tuning, TreeSHAP, Stage-4 SOC Triage Cards
+│   └── evaluate.py             # v3 audit, isolated controls, eps sweep, time-split, B=5000 cluster bootstrap
+└── results/                    # Verified CSV tables, JSON audits, and 300-DPI PNG figures
 ```
 
-## Generated Artifacts (`results/`)
+## Generated Sprint 1 (v3) Artifacts (`results/`)
 
 | File | Description |
 | :--- | :--- |
-| `table2_datasets.csv` | Dataset statistics after leak-free cleaning, exact grouping, and Stage 4 $\epsilon$-clustering |
-| `table3_retrieval_classification.csv` | Pooled + **MitM-only** P@1/P@3/MRR, Raw-vs-PCA Top-3 Jaccard, FAISS HNSW Recall@3, RF metrics & GroupKFold 95% CIs |
-| `table_leakage_audit.csv` | **5-stage progressive leakage & shortcut audit** (Naive random -> Coerced random -> Exact group -> $\epsilon$-cluster -> Shortcut ablation) |
-| `table4_baselines_ablation.csv` | **Null baselines** (Majority Class, Depth-1 Decision Stump with split rule), 6 supervised baselines, and ablations |
-| `table5_shap_top10.csv` | Top-10 raw-feature SHAP importances for System A and System B |
-| `retrieval_diagnostics.json` | Stage 3 & Stage 4 pooled/MitM retrieval, Raw-vs-PCA Jaccard, FAISS Recall@3, and train-to-test NN distances (`median`, `p05`) |
-| `multiseed_splits.json` | 5-seed `GroupShuffleSplit` (`[42, 101, 202, 303, 404]`) mean/95% CI, Decision Stump rule, and System B time-ordered 70/30 split |
-| `bootstrap_tests.json` | Group-level paired bootstrap F1 tests ($B=2000$ over unique test groups) with Holm-Bonferroni adjusted p-values |
-| `system_hardware.json` | CPU model, cores, RAM, thread settings, and honest single-alert (`batch=1`) + batch (`batch=500`) component latency breakdown |
-| `latency_benchmark.csv` | Query latency scaling (Brute-Force k-NN vs. FAISS HNSW up to 100k resampled embeddings, $\sigma = 10^{-3}$) |
-| `triage_case_study.json` | Held-out SOC Triage Cards generated from Stage 4 near-duplicate-cleaned split with SIEM/switch CAM lookup playbooks |
-| `fig2_shap_comparison.png` | Side-by-side 300-DPI raw-feature SHAP chart |
-| `fig3_latency_scaling.png` | 300-DPI query latency curve (Brute-Force k-NN vs. FAISS HNSW up to 100k alerts) |
+| `rf_hyperparameters.json` | Exact unified `GroupKFold`-tuned RF hyperparameters & train/test class counts |
+| `table_leakage_audit_v3.csv` | Stages S1–S5 with prevalence, group counts, `RF_F1_Default05`, `RF_F1_ValTuned`, `Val_Threshold`, `RF_PR_AUC`, `RF_ROC_AUC`, `PR_AUC_Lift_Over_Chance` |
+| `isolated_controls.csv` | Single-control ablations (ID stripping, exact dedup, distance clustering, shortcut removal) each applied individually against Base |
+| `system_a_ablation_curve.csv` | Iterative top-TreeSHAP feature ablation progression on System A past `tcp.flags`/`tcp.checksum` |
+| `epsilon_sweep.csv` & `fig_epsilon_sweep.png` | True Euclidean distance clustering sweep across $\epsilon \in [0.001, 0.1]$ with `median_d` and 300-DPI plot |
+| `time_split_diagnostics.json` | System B chronological 70/30 split `median_d`, `%` test flows within $d \le 0.01$, and prevalence reconciliation vs. Stage 4 |
+| `audit_validation_synthetic.json` | 10,000-flow planted-shortcut vs. genuine-signal controlled validation across Stages 1–4 |
+| `raw_columns_inventory.json` & `stateful_arp_results.json` | Raw CSV column inventories & leak-free rolling Layer-2/ARP stateful feature experiments (Stage 4 & Stage 5 + arpwatch rule) |
+| `retrieval_selective_prediction.csv` & `fig_selective_prediction.png` | Stage 4 risk-coverage & selective F1 comparison (RF margin, retrieval-only, combined) + 300-DPI plot |
+| `bootstrap_v3.json` | 5-seed Stage 4 `eps`-cluster paired bootstrap ($B=5000$) with 95% CI, Holm-Bonferroni p-values, and resolution floor |
+| `table2_datasets.csv`, `table3_retrieval_classification.csv`, `table4_baselines_ablation.csv`, `table5_shap_top10.csv` | Core paper tables unified with `best_rf`, tie-aware HNSW Recall@3, and explicit class counts |
+| `retrieval_diagnostics.json`, `multiseed_splits.json`, `system_hardware.json`, `latency_benchmark.csv`, `triage_case_study.json` | Retrieval fidelity, multi-seed splits, hardware + e2e timing breakdown, and Stage 4 SOC Triage Cards |
+| `fig2_shap_comparison.png` & `fig3_latency_scaling.png` | 300-DPI raw-feature SHAP & 100k FAISS HNSW latency figures |
 
 ---
 

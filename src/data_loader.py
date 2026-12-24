@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Any, Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
@@ -69,6 +69,57 @@ SYSTEM_B_SHORTCUT_RAW_COLS = {
 }
 
 
+def build_raw_columns_inventory(df: pd.DataFrame, system_name: str, dataset_name: str) -> Dict[str, Any]:
+    """Record complete raw CSV column inventory before any stripping."""
+    cols = [str(c) for c in df.columns]
+    cols_lower = {c.lower(): c for c in cols}
+    detected_ip = [c for c in cols if "ip" in c.lower() or "ipv4" in c.lower()]
+    detected_mac = [c for c in cols if "mac" in c.lower() or "oui" in c.lower()]
+    detected_arp = [c for c in cols if "arp" in c.lower()]
+    detected_time = [
+        c for c in cols if any(tok in c.lower() for tok in ("time", "seen_ms", "timestamp"))
+    ]
+    return {
+        "system": system_name,
+        "dataset": dataset_name,
+        "n_raw_columns": len(cols),
+        "raw_columns": cols,
+        "dtypes": {str(c): str(df[c].dtype) for c in df.columns},
+        "detected_identifier_or_l2_columns": {
+            "ip_columns": detected_ip,
+            "mac_or_oui_columns": detected_mac,
+            "arp_columns": detected_arp,
+            "timestamp_columns": detected_time,
+        },
+        "has_src_mac_and_src_ip": ("src_mac" in cols_lower and "src_ip" in cols_lower),
+    }
+
+
+def _extract_timestamps_from_df(df: pd.DataFrame) -> Tuple[np.ndarray | None, str | None]:
+    """Extract numeric timestamp vector (ms or epoch seconds) for chronological/rolling sorting."""
+    for cand in (
+        "bidirectional_first_seen_ms",
+        "src2dst_first_seen_ms",
+        "bidirectional_last_seen_ms",
+        "frame.time",
+        "Timestamp",
+        "timestamp",
+    ):
+        if cand in df.columns:
+            ts_num = pd.to_numeric(df[cand], errors="coerce")
+            if ts_num.notna().mean() >= 0.80:
+                med = float(ts_num.median()) if ts_num.notna().any() else 0.0
+                return ts_num.fillna(med).values.astype(np.float64), cand
+            parsed = pd.to_datetime(df[cand], errors="coerce")
+            if parsed.notna().mean() >= 0.80:
+                epoch_ms = (parsed.astype("int64") / 1e6).astype(np.float64)
+                valid_mask = parsed.notna().values
+                med = float(np.median(epoch_ms[valid_mask])) if valid_mask.any() else 0.0
+                epoch_ms = np.where(valid_mask, epoch_ms, med)
+                return epoch_ms, cand
+    return None, None
+
+
 def load_system_a_edge_iiot(
     normal_per_file: int = 1200,
     random_state: int = 42,
@@ -108,7 +159,10 @@ def load_system_a_edge_iiot(
     df_normal = pd.concat(normal_frames, ignore_index=True)
     df_all = pd.concat([df_mitm, df_normal], ignore_index=True)
 
+    raw_inventory = build_raw_columns_inventory(df_all, "System A", "Edge-IIoTset")
     y = df_all["Attack_label"].astype(int).values
+    timestamps, ts_col = _extract_timestamps_from_df(df_all)
+
     drop_labels = [c for c in EDGE_IIOT_LABEL_COLS if c in df_all.columns]
     raw_unstripped_df = df_all.drop(columns=drop_labels)
 
@@ -125,8 +179,9 @@ def load_system_a_edge_iiot(
         "raw_mitm_rows": int((y == 1).sum()),
         "raw_benign_rows": int((y == 0).sum()),
         "raw_unstripped_df": raw_unstripped_df,
-        "timestamps": None,
-        "timestamp_col": None,
+        "raw_columns_inventory": raw_inventory,
+        "timestamps": timestamps,
+        "timestamp_col": ts_col,
     }
     return X_df, y, meta
 
@@ -152,9 +207,10 @@ def load_system_b_cic_mitm(
     df = pd.read_csv(csv_matches[0], low_memory=False)
     df.columns = df.columns.str.strip()
 
+    raw_inventory = build_raw_columns_inventory(df, "System B", "CIC MitM ARP Spoofing")
+
     label_col = "Label" if "Label" in df.columns else df.columns[-1]
     raw_labels = df[label_col].astype(str).str.strip().str.lower()
-    # Map benign/normal -> 0, attack/spoofing/mitm -> 1
     is_benign = raw_labels.isin({"0", "benign", "normal", "false"})
     y = (~is_benign).astype(int).values
 
@@ -164,26 +220,7 @@ def load_system_b_cic_mitm(
         df = df.iloc[idx].reset_index(drop=True)
         y = y[idx]
 
-    # Extract timestamp column strictly for chronological split audit (dropped before training)
-    ts_col = None
-    timestamps = None
-    for cand in (
-        "bidirectional_first_seen_ms",
-        "src2dst_first_seen_ms",
-        "bidirectional_last_seen_ms",
-        "Timestamp",
-        "timestamp",
-    ):
-        if cand in df.columns:
-            ts_col = cand
-            ts_num = pd.to_numeric(df[cand], errors="coerce")
-            if ts_num.notna().mean() >= 0.80:
-                timestamps = ts_num.fillna(ts_num.median()).values.astype(np.float64)
-            else:
-                parsed = pd.to_datetime(df[cand], errors="coerce")
-                timestamps = parsed.astype("int64").values.astype(np.float64)
-            break
-
+    timestamps, ts_col = _extract_timestamps_from_df(df)
     raw_unstripped_df = df.drop(columns=[label_col]) if label_col in df.columns else df.copy()
 
     drop_existing = [c for c in CIC_MITM_DROP_COLS if c in df.columns]
@@ -201,6 +238,7 @@ def load_system_b_cic_mitm(
         "raw_mitm_rows": int((y == 1).sum()),
         "raw_benign_rows": int((y == 0).sum()),
         "raw_unstripped_df": raw_unstripped_df,
+        "raw_columns_inventory": raw_inventory,
         "timestamps": timestamps,
         "timestamp_col": ts_col,
     }
@@ -253,7 +291,6 @@ def generate_synthetic_system(
         vals_norm = rng.normal(loc=0.0, scale=1.0, size=n_norm)
         vals_mitm = rng.normal(loc=shift, scale=1.1, size=n_mitm)
         vals = np.concatenate([vals_norm, vals_mitm])
-        # Deliberately test string-vs-float robustness on first column
         if j == 0:
             data[col] = ["0" if v < 0 else f"{v:.2f}" for v in vals]
         else:
@@ -268,12 +305,12 @@ def generate_synthetic_system(
         data[col] = np.concatenate([c0, c1])
 
     df = pd.DataFrame(data)
-    # Add exact duplicates (verify Stage 3 GroupShuffleSplit)
+    # Exact duplicates
     dup_idx = rng.choice(len(df), size=120, replace=False)
     df_dup = df.iloc[dup_idx].copy()
     y_dup = y[dup_idx].copy()
 
-    # Add near-duplicates with tiny jitter ~1e-4 (verify Stage 4 epsilon clustering)
+    # Near-duplicates with tiny jitter ~1e-4
     near_idx = rng.choice(len(df), size=120, replace=False)
     df_near = df.iloc[near_idx].copy()
     for col in num_cols[1:]:
@@ -283,22 +320,62 @@ def generate_synthetic_system(
     df = pd.concat([df, df_dup, df_near], ignore_index=True)
     y = np.concatenate([y, y_dup, y_near])
 
-    # Unstripped raw copy with a synthetic identifier column for Stage 1 naive audit
+    # Build realistic raw unstripped DataFrame with L2/IP/ARP/timestamp columns
     raw_unstripped_df = df.copy()
-    raw_unstripped_df["src_ip"] = [
-        f"10.0.1.{10 + (i % 5)}" if lbl == 1 else f"10.0.0.{20 + (i % 20)}"
-        for i, lbl in enumerate(y)
-    ]
+    n_tot = len(df)
+    base_ts = np.linspace(1_700_000_000_000.0, 1_700_003_600_000.0, n_tot)
+    perm = rng.permutation(n_tot)
+    ts_arr = base_ts[perm]
 
-    timestamps = None
-    timestamp_col = None
-    if system_name == "System B":
+    if system_name == "System A":
+        raw_unstripped_df["frame.time"] = ts_arr
+        raw_unstripped_df["ip.src_host"] = [
+            f"192.168.1.{10 + (i % 4)}" if lbl == 1 else f"192.168.0.{20 + (i % 25)}"
+            for i, lbl in enumerate(y)
+        ]
+        raw_unstripped_df["ip.dst_host"] = [
+            f"192.168.1.{1 + (i % 12)}" if lbl == 1 else f"192.168.0.{1 + (i % 5)}"
+            for i, lbl in enumerate(y)
+        ]
+        raw_unstripped_df["arp.src.proto_ipv4"] = [
+            "192.168.1.1" if lbl == 1 else "0" for lbl in y
+        ]
+        raw_unstripped_df["arp.dst.proto_ipv4"] = [
+            "192.168.1.1" if (lbl == 1 and i % 2 == 0) else "0"
+            for i, lbl in enumerate(y)
+        ]
+        timestamp_col = "frame.time"
+    else:
+        raw_unstripped_df["bidirectional_first_seen_ms"] = ts_arr
+        # Simulate ARP spoofing MAC-IP churn on MitM flows
+        src_ips = []
+        dst_ips = []
+        src_macs = []
+        dst_macs = []
+        for i, lbl in enumerate(y):
+            if lbl == 1:
+                # Victim gateway IP claimed by two alternating MACs (legit + attacker)
+                ip_s = f"10.0.0.{1 + (i % 3)}"
+                mac_s = "aa:bb:cc:dd:ee:01" if (i % 2 == 0) else "de:ad:be:ef:00:99"
+                ip_d = f"10.0.0.{10 + (i % 20)}"
+            else:
+                host_id = 20 + (i % 30)
+                ip_s = f"10.0.0.{host_id}"
+                mac_s = f"00:11:22:33:44:{host_id:02x}"
+                ip_d = f"10.0.0.{1 + (i % 5)}"
+            src_ips.append(ip_s)
+            dst_ips.append(ip_d)
+            src_macs.append(mac_s)
+            dst_macs.append("ff:ff:ff:ff:ff:ff" if lbl == 1 else "00:11:22:33:44:01")
+        raw_unstripped_df["src_ip"] = src_ips
+        raw_unstripped_df["dst_ip"] = dst_ips
+        raw_unstripped_df["src_mac"] = src_macs
+        raw_unstripped_df["dst_mac"] = dst_macs
         timestamp_col = "bidirectional_first_seen_ms"
-        # Interleave attack bursts across time so chronological 70/30 has both classes
-        base_ts = np.linspace(1_700_000_000_000, 1_700_003_600_000, len(df))
-        perm = rng.permutation(len(df))
-        timestamps = base_ts[perm]
-        raw_unstripped_df[timestamp_col] = timestamps
+
+    raw_inventory = build_raw_columns_inventory(
+        raw_unstripped_df, system_name, f"Synthetic-{system_name}"
+    )
 
     meta = {
         "system": system_name,
@@ -310,7 +387,8 @@ def generate_synthetic_system(
         "raw_mitm_rows": int((y == 1).sum()),
         "raw_benign_rows": int((y == 0).sum()),
         "raw_unstripped_df": raw_unstripped_df,
-        "timestamps": timestamps,
+        "raw_columns_inventory": raw_inventory,
+        "timestamps": ts_arr,
         "timestamp_col": timestamp_col,
     }
     return df, y, meta
