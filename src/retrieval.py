@@ -47,11 +47,26 @@ def evaluate_retrieval(
     y_test: np.ndarray,
     k_list: Tuple[int, ...] = (1, 3, 5),
 ) -> Tuple[Dict[str, float], NearestNeighbors, np.ndarray, np.ndarray]:
-    """Compute pooled AND MitM-only Precision@k and MRR over held-out test queries."""
+    """Compute pooled AND MitM-only Precision@k and MRR over held-out test queries.
+
+    Uses exact FAISS IndexFlatL2 (when installed) or brute-force NearestNeighbors to avoid
+    O(N^2) KDTree degeneration on low-dimensional discrete/tied stateful features.
+    """
     max_k = max(k_list)
-    nn = NearestNeighbors(n_neighbors=max_k, metric="euclidean", algorithm="auto")
+    nn = NearestNeighbors(n_neighbors=max_k, metric="euclidean", algorithm="brute", n_jobs=-1)
     nn.fit(X_train_emb)
-    distances, indices = nn.kneighbors(X_test_emb)
+
+    try:
+        import faiss  # type: ignore
+
+        X_tr_f32 = np.ascontiguousarray(X_train_emb.astype(np.float32))
+        X_te_f32 = np.ascontiguousarray(X_test_emb.astype(np.float32))
+        flat = faiss.IndexFlatL2(X_tr_f32.shape[1])
+        flat.add(X_tr_f32)
+        dists_sq, indices = flat.search(X_te_f32, max_k)
+        distances = np.sqrt(np.maximum(dists_sq, 0.0))
+    except ImportError:
+        distances, indices = nn.kneighbors(X_test_emb)
 
     retrieved_labels = y_train[indices]
     metrics = _compute_retrieval_scores(retrieved_labels, y_test, k_list, prefix="")

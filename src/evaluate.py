@@ -16,6 +16,7 @@ from scipy import stats
 from sklearn.base import clone
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.kernel_approximation import Nystroem
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
@@ -29,7 +30,8 @@ from sklearn.model_selection import GroupKFold, GroupShuffleSplit, StratifiedShu
 from sklearn.naive_bayes import GaussianNB
 from sklearn.neighbors import KNeighborsClassifier, NearestNeighbors
 from sklearn.neural_network import MLPClassifier
-from sklearn.svm import SVC
+from sklearn.pipeline import make_pipeline
+from sklearn.svm import LinearSVC, SVC
 from sklearn.tree import DecisionTreeClassifier
 from statsmodels.stats.multitest import multipletests
 
@@ -1032,7 +1034,10 @@ def run_baselines_and_ablation(
         ),
         "Gradient Boosting": GradientBoostingClassifier(random_state=random_state),
         "MLP (Neural Net)": MLPClassifier(
-            hidden_layer_sizes=(64, 32), max_iter=200, random_state=random_state
+            hidden_layer_sizes=(64, 32),
+            max_iter=400,
+            early_stopping=True,
+            random_state=random_state,
         ),
         "Decision Tree": DecisionTreeClassifier(
             max_depth=10, class_weight="balanced", random_state=random_state
@@ -1120,7 +1125,12 @@ def run_stage4_5seed_cluster_bootstrap_v3(
         dt.fit(prep.X_train_scaled, prep.y_train)
         comp_preds["Decision Tree"] = dt.predict(prep.X_test_scaled)
 
-        mlp = MLPClassifier(hidden_layer_sizes=(64, 32), max_iter=200, random_state=seed)
+        mlp = MLPClassifier(
+            hidden_layer_sizes=(64, 32),
+            max_iter=400,
+            early_stopping=True,
+            random_state=seed,
+        )
         mlp.fit(prep.X_train_scaled, prep.y_train)
         comp_preds["MLP (Neural Net)"] = mlp.predict(prep.X_test_scaled)
 
@@ -1128,8 +1138,12 @@ def run_stage4_5seed_cluster_bootstrap_v3(
         gb.fit(prep.X_train_scaled, prep.y_train)
         comp_preds["Gradient Boosting"] = gb.predict(prep.X_test_scaled)
 
-        # SVC without probability=True produces identical decision boundary & F1 at 5x speed
-        svm = SVC(kernel="rbf", class_weight="balanced", cache_size=500, random_state=seed)
+        # Fast RBF kernel approximation (Nystroem + LinearSVC) instead of O(N^2) exact RBF SVC
+        n_nystroem = min(300, prep.X_train_scaled.shape[0])
+        svm = make_pipeline(
+            Nystroem(kernel="rbf", n_components=n_nystroem, random_state=seed),
+            LinearSVC(class_weight="balanced", dual="auto", max_iter=2000, random_state=seed),
+        )
         svm.fit(prep.X_train_scaled, prep.y_train)
         comp_preds["SVM (RBF)"] = svm.predict(prep.X_test_scaled)
 
@@ -1177,8 +1191,14 @@ def run_stage4_5seed_cluster_bootstrap_v3(
                 "competitor_f1": {k: round(v, 4) for k, v in seed_entry["obs_f1_comp"].items()},
             }
         )
+        print(
+            f"    [Task 7/{system_name}] Seed {seed} done "
+            f"(RF F1={seed_entry['obs_f1_rf']:.4f}, clusters={n_clusters}).",
+            flush=True,
+        )
 
     # Vectorized B=5000 paired bootstrap resampled at the eps-cluster level across all 5 seeds
+    t_b0 = time.perf_counter()
     rng = np.random.default_rng(42)
     chunk = 500
     deltas_by_comp = {cname: np.empty(n_bootstrap, dtype=np.float64) for cname in competitor_names}
@@ -1258,9 +1278,15 @@ def run_stage4_5seed_cluster_bootstrap_v3(
                 f"adjusted upper bound p_holm <= {float(adj_p):.6f}"
             )
 
+    print(
+        f"    [Task 7/{system_name}] Vectorized B={n_bootstrap} cluster bootstrap finished in "
+        f"{time.perf_counter() - t_b0:.2f}s.",
+        flush=True,
+    )
     return {
         "system": system_name,
         "split_stage": "Stage 4: True Euclidean distance eps=0.01 connected-component clusters",
+        "svm_implementation": "Nystroem(kernel='rbf', n_components=300) + LinearSVC",
         "seeds": list(seeds),
         "n_bootstrap": int(n_bootstrap),
         "p_resolution_floor": round(p_resolution_floor, 6),

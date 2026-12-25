@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict, deque
+import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -364,11 +365,23 @@ def run_stateful_layer2_experiment(
     ts_tr = timestamps[data_stage4.train_idx] if timestamps is not None else None
     ts_te = timestamps[data_stage4.test_idx] if timestamps is not None else None
 
+    print(
+        f"    [Task 5/{sys_name}] Starting O(N) deque+Counter stateful feature engineering "
+        f"(train={len(data_stage4.train_idx)}, test={len(data_stage4.test_idx)})...",
+        flush=True,
+    )
+    t_fe0 = time.perf_counter()
     sf_train_df, sf_info = compute_stateful_features_within_split(
         raw_df.iloc[data_stage4.train_idx].reset_index(drop=True), ts_tr
     )
     sf_test_df, _ = compute_stateful_features_within_split(
         raw_df.iloc[data_stage4.test_idx].reset_index(drop=True), ts_te
+    )
+    fe_sec = time.perf_counter() - t_fe0
+    print(
+        f"    [Task 5/{sys_name}] Stateful feature engineering done in {fe_sec:.2f}s "
+        f"({len(sf_info['features'])} features).",
+        flush=True,
     )
 
     X_sf_tr = sf_train_df.values.astype(np.float32)
@@ -394,7 +407,30 @@ def run_stateful_layer2_experiment(
             random_state=random_state,
         )
 
-    def _run_stage_block(stage_prep: PreparedData) -> Dict[str, Any]:
+    # Stateful-only and arpwatch rule are identical for Stage 4 and Stage 5 (same split indices)
+    t_sf0 = time.perf_counter()
+    if X_sf_tr.shape[1] > 0:
+        cached_stateful_res = _eval_feature_matrix(
+            X_sf_tr,
+            data_stage4.y_train,
+            data_stage4.groups_train,
+            X_sf_te,
+            data_stage4.y_test,
+            rf_template=rf_template,
+            val_eval_fn=val_eval_fn,
+            random_state=random_state,
+        )
+    else:
+        cached_stateful_res = {"error": "No identifier/ARP columns available for stateful engineering"}
+    cached_rule_res = _eval_arpwatch_rule(sf_test_df, data_stage4.y_test, sf_info)
+    print(
+        f"    [Task 5/{sys_name}] Stateful-only RF + retrieval + arpwatch rule done in "
+        f"{time.perf_counter() - t_sf0:.2f}s.",
+        flush=True,
+    )
+
+    def _run_stage_block(stage_prep: PreparedData, stage_tag: str) -> Dict[str, Any]:
+        t_m0 = time.perf_counter()
         stateless_res = _eval_feature_matrix(
             stage_prep.X_train_raw,
             stage_prep.y_train,
@@ -406,16 +442,6 @@ def run_stateful_layer2_experiment(
             random_state=random_state,
         )
         if X_sf_tr.shape[1] > 0:
-            stateful_res = _eval_feature_matrix(
-                X_sf_tr,
-                stage_prep.y_train,
-                stage_prep.groups_train,
-                X_sf_te,
-                stage_prep.y_test,
-                rf_template=rf_template,
-                val_eval_fn=val_eval_fn,
-                random_state=random_state,
-            )
             X_comb_tr = np.hstack([stage_prep.X_train_raw, X_sf_tr])
             X_comb_te = np.hstack([stage_prep.X_test_raw, X_sf_te])
             combined_res = _eval_feature_matrix(
@@ -429,24 +455,28 @@ def run_stateful_layer2_experiment(
                 random_state=random_state,
             )
         else:
-            stateful_res = {"error": "No identifier/ARP columns available for stateful engineering"}
             combined_res = stateless_res
 
-        rule_res = _eval_arpwatch_rule(sf_test_df, stage_prep.y_test, sf_info)
+        print(
+            f"    [Task 5/{sys_name}] {stage_tag} stateless & combined RF + retrieval done in "
+            f"{time.perf_counter() - t_m0:.2f}s.",
+            flush=True,
+        )
         return {
             "test_mitm_pct": round(float((stage_prep.y_test == 1).mean()), 4),
             "stateless_only": stateless_res,
-            "stateful_only": stateful_res,
+            "stateful_only": cached_stateful_res,
             "stateless_plus_stateful": combined_res,
-            "arpwatch_rule_baseline": rule_res,
+            "arpwatch_rule_baseline": cached_rule_res,
         }
 
     return {
         "system": sys_name,
         "stateful_engineering_metadata": sf_info,
+        "timing_seconds": {"feature_engineering": round(fe_sec, 4)},
         "stage5_shortcuts_dropped": dropped_s5,
-        "stage4_eps_0_01": _run_stage_block(data_stage4),
-        "stage5_shortcut_ablated": _run_stage_block(data_stage5),
+        "stage4_eps_0_01": _run_stage_block(data_stage4, "Stage 4"),
+        "stage5_shortcut_ablated": _run_stage_block(data_stage5, "Stage 5"),
     }
 
 
