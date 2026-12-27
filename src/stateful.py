@@ -14,11 +14,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import average_precision_score, f1_score, roc_auc_score
 from sklearn.preprocessing import StandardScaler
 
-from .data_loader import (
-    SYSTEM_A_SHORTCUT_PREFIXES,
-    SYSTEM_A_SHORTCUT_RAW_COLS,
-    SYSTEM_B_SHORTCUT_RAW_COLS,
-)
+from .data_loader import get_shortcut_spec
 from .preprocess import (
     PreparedData,
     drop_shortcut_columns_from_prepared,
@@ -388,28 +384,21 @@ def run_stateful_layer2_experiment(
     X_sf_te = sf_test_df.values.astype(np.float32)
 
     # Build Stage 5 shortcut-ablated stateless features on the EXACT same Stage 4 split
-    if sys_name == "System A":
-        data_stage5, dropped_s5 = drop_shortcut_columns_from_prepared(
-            X_df,
-            y,
-            data_stage4,
-            raw_drop_cols=SYSTEM_A_SHORTCUT_RAW_COLS,
-            ohe_drop_prefixes=SYSTEM_A_SHORTCUT_PREFIXES,
-            random_state=random_state,
-        )
-    else:
-        data_stage5, dropped_s5 = drop_shortcut_columns_from_prepared(
-            X_df,
-            y,
-            data_stage4,
-            raw_drop_cols=SYSTEM_B_SHORTCUT_RAW_COLS,
-            ohe_drop_prefixes=tuple(SYSTEM_B_SHORTCUT_RAW_COLS),
-            random_state=random_state,
-        )
+    raw_drop, ohe_pref = get_shortcut_spec(sys_name)
+    data_stage5, dropped_s5 = drop_shortcut_columns_from_prepared(
+        X_df,
+        y,
+        data_stage4,
+        raw_drop_cols=raw_drop,
+        ohe_drop_prefixes=ohe_pref,
+        random_state=random_state,
+    )
+
+    stateful_available = X_sf_tr.shape[1] > 0
 
     # Stateful-only and arpwatch rule are identical for Stage 4 and Stage 5 (same split indices)
     t_sf0 = time.perf_counter()
-    if X_sf_tr.shape[1] > 0:
+    if stateful_available:
         cached_stateful_res = _eval_feature_matrix(
             X_sf_tr,
             data_stage4.y_train,
@@ -420,12 +409,13 @@ def run_stateful_layer2_experiment(
             val_eval_fn=val_eval_fn,
             random_state=random_state,
         )
+        cached_rule_res = _eval_arpwatch_rule(sf_test_df, data_stage4.y_test, sf_info)
     else:
-        cached_stateful_res = {"error": "No identifier/ARP columns available for stateful engineering"}
-    cached_rule_res = _eval_arpwatch_rule(sf_test_df, data_stage4.y_test, sf_info)
+        cached_stateful_res = {"available": False, "note": "No raw IP/MAC/ARP columns in dataset"}
+        cached_rule_res = {"available": False, "note": "No raw IP/MAC/ARP columns in dataset"}
     print(
         f"    [Task 5/{sys_name}] Stateful-only RF + retrieval + arpwatch rule done in "
-        f"{time.perf_counter() - t_sf0:.2f}s.",
+        f"{time.perf_counter() - t_sf0:.2f}s (available={stateful_available}).",
         flush=True,
     )
 
@@ -441,7 +431,7 @@ def run_stateful_layer2_experiment(
             val_eval_fn=val_eval_fn,
             random_state=random_state,
         )
-        if X_sf_tr.shape[1] > 0:
+        if stateful_available:
             X_comb_tr = np.hstack([stage_prep.X_train_raw, X_sf_tr])
             X_comb_te = np.hstack([stage_prep.X_test_raw, X_sf_te])
             combined_res = _eval_feature_matrix(
@@ -455,7 +445,7 @@ def run_stateful_layer2_experiment(
                 random_state=random_state,
             )
         else:
-            combined_res = stateless_res
+            combined_res = {"available": False, "note": "No raw IP/MAC/ARP columns in dataset"}
 
         print(
             f"    [Task 5/{sys_name}] {stage_tag} stateless & combined RF + retrieval done in "
@@ -472,6 +462,7 @@ def run_stateful_layer2_experiment(
 
     return {
         "system": sys_name,
+        "stateful_available": stateful_available,
         "stateful_engineering_metadata": sf_info,
         "timing_seconds": {"feature_engineering": round(fe_sec, 4)},
         "stage5_shortcuts_dropped": dropped_s5,

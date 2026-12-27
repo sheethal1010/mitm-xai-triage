@@ -1,15 +1,15 @@
-"""Branch 2: Unified GroupKFold-tuned Random Forest, TreeExplainer SHAP, and SOC Triage Cards."""
+"""Branch 2: Unified GroupKFold-tuned Random Forest, stratified TreeExplainer SHAP, and SOC Triage Cards."""
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
 import shap
 from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import GridSearchCV, GroupKFold
+from sklearn.model_selection import GridSearchCV, GroupKFold, StratifiedShuffleSplit
 from sklearn.neighbors import NearestNeighbors
 
 
@@ -24,6 +24,21 @@ PLAYBOOK_MAP = {
         "host, enable Dynamic ARP Inspection (DAI), and clear poisoned ARP caches."
     ),
     ("System B", 0): "Log as normal enterprise LAN flow; close alert.",
+    ("System C", 1): (
+        "Correlate alert timestamp with IoT gateway DHCP/ARP tables to isolate spoofing IoT device, "
+        "enable Dynamic ARP Inspection (DAI), and verify internal DNS resolver integrity."
+    ),
+    ("System C", 0): "Log as benign IoT testbed traffic; close alert.",
+    ("System D", 1): (
+        "Correlate alert timestamp in SIEM/firewall logs to isolate offending endpoint, verify "
+        "TLS/DNS integrity, enable DAI on access ports, and flush local ARP caches."
+    ),
+    ("System D", 0): "Log as benign network flow; close alert.",
+    ("System E", 1): (
+        "Correlate alert timestamp with switch CAM/DHCP snooping table to locate the active MAC "
+        "(accounting for MAC rotation), enforce DAI/port security, and flush poisoned ARP/DNS caches."
+    ),
+    ("System E", 0): "Log as benign lab network telemetry; close alert.",
 }
 
 
@@ -67,7 +82,8 @@ def tune_rf_with_groupkfold(
         random_state=random_state,
         n_jobs=-1,
     )
-    gkf = GroupKFold(n_splits=5)
+    n_splits = min(5, max(2, len(np.unique(groups_train))))
+    gkf = GroupKFold(n_splits=n_splits)
     grid = GridSearchCV(
         base_rf,
         param_grid=param_grid,
@@ -83,13 +99,27 @@ def compute_shap_for_rf(
     rf_model: RandomForestClassifier,
     X_test_raw: np.ndarray,
     feature_names: List[str],
-    max_shap_samples: int = 400,
+    max_shap_samples: int = 500,
     random_state: int = 42,
+    y_test: Optional[np.ndarray] = None,
 ) -> Tuple[pd.DataFrame, np.ndarray, np.ndarray]:
-    """Compute raw-feature TreeExplainer SHAP values on a deterministic held-out subsample."""
-    rng = np.random.default_rng(random_state)
-    n_eval = min(max_shap_samples, len(X_test_raw))
-    shap_idx = np.sort(rng.choice(len(X_test_raw), size=n_eval, replace=False))
+    """Compute raw-feature TreeExplainer SHAP values on a stratified subsample (capped at 500)."""
+    n_total = len(X_test_raw)
+    n_eval = min(max_shap_samples, n_total)
+    if n_eval >= n_total:
+        shap_idx = np.arange(n_total, dtype=int)
+    elif y_test is not None and len(np.unique(y_test)) == 2 and min(np.bincount(y_test.astype(int))) >= 2:
+        try:
+            sss = StratifiedShuffleSplit(n_splits=1, test_size=n_eval, random_state=random_state)
+            _, shap_idx = next(sss.split(X_test_raw, y_test))
+            shap_idx = np.sort(shap_idx)
+        except ValueError:
+            rng = np.random.default_rng(random_state)
+            shap_idx = np.sort(rng.choice(n_total, size=n_eval, replace=False))
+    else:
+        rng = np.random.default_rng(random_state)
+        shap_idx = np.sort(rng.choice(n_total, size=n_eval, replace=False))
+
     X_shap = X_test_raw[shap_idx]
 
     explainer = shap.TreeExplainer(rf_model)
@@ -111,11 +141,12 @@ def train_and_explain_rf(
     X_test_raw: np.ndarray,
     feature_names: List[str],
     groups_train: np.ndarray,
-    max_shap_samples: int = 400,
+    max_shap_samples: int = 500,
     random_state: int = 42,
     rf_template: RandomForestClassifier | None = None,
+    y_test: Optional[np.ndarray] = None,
 ) -> Tuple[RandomForestClassifier, pd.DataFrame, np.ndarray, np.ndarray]:
-    """Fit unified RF (or tune via GroupKFold if no template provided) and compute raw-feature SHAP."""
+    """Fit unified RF (or tune via GroupKFold if no template provided) and compute stratified SHAP."""
     if rf_template is not None:
         best_rf = clone(rf_template)
         best_rf.fit(X_train_raw, y_train)
@@ -130,6 +161,7 @@ def train_and_explain_rf(
         feature_names,
         max_shap_samples=max_shap_samples,
         random_state=random_state,
+        y_test=y_test,
     )
     return best_rf, shap_df, shap_pos, shap_idx
 
@@ -181,6 +213,10 @@ def generate_triage_card(
     ]
 
     pred_label = int(preds[local_pos])
+    playbook = PLAYBOOK_MAP.get(
+        (system_name, pred_label),
+        PLAYBOOK_MAP[("System B", pred_label)],
+    )
     return {
         "system": system_name,
         "split_provenance": split_description,
@@ -190,5 +226,5 @@ def generate_triage_card(
         "rf_mitm_confidence": round(float(probs[local_pos]), 4),
         "top_3_similar_historical_incidents": retrieved_cases,
         "top_3_raw_feature_shap_drivers": top_drivers,
-        "recommended_soc_playbook": PLAYBOOK_MAP[(system_name, pred_label)],
+        "recommended_soc_playbook": playbook,
     }

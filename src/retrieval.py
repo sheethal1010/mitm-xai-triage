@@ -287,15 +287,18 @@ def evaluate_selective_prediction(
 
 
 def plot_selective_prediction(df_sel: pd.DataFrame, out_path: Path) -> None:
-    """Save 300-DPI 2x2 figure showing Coverage vs Error Rate and Coverage vs F1 for System A & B."""
-    systems = ["System A", "System B"]
+    """Save 300-DPI figure showing Coverage vs Error Rate and Coverage vs F1 across evaluated systems."""
+    systems = list(dict.fromkeys(df_sel["System"].tolist()))
+    if not systems:
+        return
     style_map = {
         "RF Confidence Margin |p - 0.5|": ("#1f5a99", "o", "-"),
         "Retrieval-Only (Top-3 Agreement + Distance)": ("#c05621", "s", "--"),
         "Combined (RF Confidence + Neighbor Agreement)": ("#059669", "^", "-"),
     }
 
-    fig, axes = plt.subplots(2, 2, figsize=(11.5, 7.6), sharex=True)
+    n_sys = len(systems)
+    fig, axes = plt.subplots(2, n_sys, figsize=(5.6 * n_sys, 7.6), sharex=True, squeeze=False)
     for col_i, sys_name in enumerate(systems):
         sub = df_sel[df_sel["System"] == sys_name]
         ax_err = axes[0, col_i]

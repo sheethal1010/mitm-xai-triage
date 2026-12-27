@@ -228,32 +228,56 @@ def _standardize_unique_rows(
 def _true_radius_edges(
     U_scaled: np.ndarray,
     max_radius: float,
-    chunk_size: int = 2048,
+    chunk_size: int = 4096,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Compute exact Euclidean radius neighbor edges (src, dst, dist) using NearestNeighbors(radius=...)."""
-    n_unique = U_scaled.shape[0]
-    nn = NearestNeighbors(radius=max_radius, metric="euclidean", algorithm="auto", n_jobs=-1)
-    nn.fit(U_scaled)
+    """Compute exact Euclidean radius neighbor edges (src, dst, dist) once at max_radius.
 
+    Uses FAISS IndexFlatL2.range_search (exact squared L2) when installed for sub-second speed
+    on 30k-50k unique rows, with exact brute-force NearestNeighbors fallback.
+    """
+    n_unique = U_scaled.shape[0]
     src_list: List[np.ndarray] = []
     dst_list: List[np.ndarray] = []
     dist_list: List[np.ndarray] = []
 
-    for start in range(0, n_unique, chunk_size):
-        end = min(start + chunk_size, n_unique)
-        dists_batch, nbrs_batch = nn.radius_neighbors(
-            U_scaled[start:end], radius=max_radius, return_distance=True
-        )
-        for local_i, (d_arr, nb_arr) in enumerate(zip(dists_batch, nbrs_batch)):
-            if len(nb_arr) <= 1:
+    try:
+        import faiss  # type: ignore
+
+        U_f32 = np.ascontiguousarray(U_scaled.astype(np.float32))
+        flat = faiss.IndexFlatL2(U_f32.shape[1])
+        flat.add(U_f32)
+        rad_sq = float(max_radius * max_radius)
+
+        for start in range(0, n_unique, chunk_size):
+            end = min(start + chunk_size, n_unique)
+            lims, D, I = flat.range_search(U_f32[start:end], rad_sq)
+            if len(I) == 0:
                 continue
-            u = start + local_i
-            mask = nb_arr > u  # Upper triangle only; undirected connected_components symmetrizes
+            counts = np.diff(lims).astype(np.int64)
+            row_ids = np.repeat(np.arange(start, end, dtype=np.int32), counts)
+            mask = I > row_ids  # Upper triangle only; undirected connected_components symmetrizes
             if np.any(mask):
-                nb_keep = nb_arr[mask]
-                src_list.append(np.full(len(nb_keep), u, dtype=np.int32))
-                dst_list.append(nb_keep.astype(np.int32))
-                dist_list.append(d_arr[mask].astype(np.float32))
+                src_list.append(row_ids[mask])
+                dst_list.append(I[mask].astype(np.int32))
+                dist_list.append(np.sqrt(np.maximum(D[mask], 0.0)).astype(np.float32))
+    except ImportError:
+        nn = NearestNeighbors(radius=max_radius, metric="euclidean", algorithm="brute", n_jobs=-1)
+        nn.fit(U_scaled)
+        for start in range(0, n_unique, chunk_size):
+            end = min(start + chunk_size, n_unique)
+            dists_batch, nbrs_batch = nn.radius_neighbors(
+                U_scaled[start:end], radius=max_radius, return_distance=True
+            )
+            for local_i, (d_arr, nb_arr) in enumerate(zip(dists_batch, nbrs_batch)):
+                if len(nb_arr) <= 1:
+                    continue
+                u = start + local_i
+                mask = nb_arr > u
+                if np.any(mask):
+                    nb_keep = nb_arr[mask]
+                    src_list.append(np.full(len(nb_keep), u, dtype=np.int32))
+                    dst_list.append(nb_keep.astype(np.int32))
+                    dist_list.append(d_arr[mask].astype(np.float32))
 
     if not src_list:
         return (

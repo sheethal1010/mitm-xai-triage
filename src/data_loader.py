@@ -1,7 +1,8 @@
-"""Dataset loaders for System A (Edge-IIoTset) and System B (CIC MitM ARP Spoofing)."""
+"""Dataset loaders for Systems A (Edge-IIoTset), B (CIC MitM), C (CICIoT2023), and D (ToN-IoT)."""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -55,7 +56,34 @@ CIC_MITM_IDENTIFIER_COLS = [
 ]
 CIC_MITM_DROP_COLS = CIC_MITM_IDENTIFIER_COLS + CIC_MITM_LABEL_COLS
 
-# Stage 5 indirect-shortcut ablation target sets
+CICIOT2023_IDENTIFIER_COLS = [
+    "flow_id",
+    "src_ip",
+    "dst_ip",
+    "src_mac",
+    "dst_mac",
+    "src_port",
+    "dst_port",
+    "timestamp",
+    "Timestamp",
+]
+
+TONIOT_LABEL_COLS = ["label", "type"]
+TONIOT_IDENTIFIER_COLS = [
+    "ts",
+    "src_ip",
+    "dst_ip",
+    "src_port",
+    "dst_port",
+    "http_uri",
+    "http_user_agent",
+    "dns_query",
+    "ssl_subject",
+    "ssl_issuer",
+]
+TONIOT_DROP_COLS = TONIOT_IDENTIFIER_COLS + TONIOT_LABEL_COLS
+
+# Stage 5 indirect-shortcut ablation target sets per system
 SYSTEM_A_SHORTCUT_PREFIXES = ("tcp.flags", "tcp.checksum")
 SYSTEM_A_SHORTCUT_RAW_COLS = {"tcp.flags", "tcp.checksum"}
 SYSTEM_B_SHORTCUT_RAW_COLS = {
@@ -67,6 +95,47 @@ SYSTEM_B_SHORTCUT_RAW_COLS = {
     "application_name",
     "application_category_name",
 }
+SYSTEM_C_SHORTCUT_RAW_COLS = {
+    "arp",
+    "dns",
+    "http",
+    "https",
+    "llc",
+    "ipv",
+    "protocol type",
+    "header_length",
+}
+SYSTEM_D_SHORTCUT_RAW_COLS = {
+    "service",
+    "http_user_agent",
+    "http_uri",
+    "dns_query",
+    "ssl_subject",
+    "ssl_issuer",
+    "weird_name",
+    "weird_addl",
+    "weird_notice",
+    "http_orig_mime_types",
+    "http_resp_mime_types",
+}
+SYSTEM_E_SHORTCUT_RAW_COLS = {
+    "tcp.flags",
+    "arp.isgratuitous",
+    "dns.flags.response",
+}
+
+
+def get_shortcut_spec(system_name: str) -> Tuple[set[str], Tuple[str, ...]]:
+    """Return (raw_drop_cols, ohe_drop_prefixes) for Stage 5 indirect-shortcut ablation."""
+    if system_name == "System A":
+        return SYSTEM_A_SHORTCUT_RAW_COLS, SYSTEM_A_SHORTCUT_PREFIXES
+    if system_name == "System B":
+        return SYSTEM_B_SHORTCUT_RAW_COLS, tuple(SYSTEM_B_SHORTCUT_RAW_COLS)
+    if system_name == "System C":
+        return SYSTEM_C_SHORTCUT_RAW_COLS, tuple(SYSTEM_C_SHORTCUT_RAW_COLS)
+    if system_name == "System D":
+        return SYSTEM_D_SHORTCUT_RAW_COLS, tuple(SYSTEM_D_SHORTCUT_RAW_COLS)
+    return SYSTEM_E_SHORTCUT_RAW_COLS, ("tcp.flags",)
 
 
 def build_raw_columns_inventory(df: pd.DataFrame, system_name: str, dataset_name: str) -> Dict[str, Any]:
@@ -74,10 +143,10 @@ def build_raw_columns_inventory(df: pd.DataFrame, system_name: str, dataset_name
     cols = [str(c) for c in df.columns]
     cols_lower = {c.lower(): c for c in cols}
     detected_ip = [c for c in cols if "ip" in c.lower() or "ipv4" in c.lower()]
-    detected_mac = [c for c in cols if "mac" in c.lower() or "oui" in c.lower()]
+    detected_mac = [c for c in cols if "mac" in c.lower() or "oui" in c.lower() or c.lower() in ("eth.src", "eth.dst")]
     detected_arp = [c for c in cols if "arp" in c.lower()]
     detected_time = [
-        c for c in cols if any(tok in c.lower() for tok in ("time", "seen_ms", "timestamp"))
+        c for c in cols if any(tok in c.lower() for tok in ("time", "seen_ms", "timestamp")) or c.lower() == "ts"
     ]
     return {
         "system": system_name,
@@ -91,7 +160,10 @@ def build_raw_columns_inventory(df: pd.DataFrame, system_name: str, dataset_name
             "arp_columns": detected_arp,
             "timestamp_columns": detected_time,
         },
-        "has_src_mac_and_src_ip": ("src_mac" in cols_lower and "src_ip" in cols_lower),
+        "has_src_mac_and_src_ip": (
+            ("src_mac" in cols_lower and "src_ip" in cols_lower)
+            or ("eth.src" in cols_lower and ("ip.src" in cols_lower or "arp.src.proto_ipv4" in cols_lower))
+        ),
     }
 
 
@@ -101,7 +173,9 @@ def _extract_timestamps_from_df(df: pd.DataFrame) -> Tuple[np.ndarray | None, st
         "bidirectional_first_seen_ms",
         "src2dst_first_seen_ms",
         "bidirectional_last_seen_ms",
+        "frame.time_epoch",
         "frame.time",
+        "ts",
         "Timestamp",
         "timestamp",
     ):
@@ -118,6 +192,21 @@ def _extract_timestamps_from_df(df: pd.DataFrame) -> Tuple[np.ndarray | None, st
                 epoch_ms = np.where(valid_mask, epoch_ms, med)
                 return epoch_ms, cand
     return None, None
+
+
+def _download_first_available_kaggle(slugs: Tuple[str, ...]) -> Tuple[Path, str]:
+    """Download from the first available Kaggle dataset slug."""
+    import kagglehub
+
+    last_err: Exception | None = None
+    for slug in slugs:
+        try:
+            root = Path(kagglehub.dataset_download(slug))
+            return root, slug
+        except Exception as exc:
+            last_err = exc
+            print(f"[INFO] Kaggle slug '{slug}' unavailable ({exc}); trying fallback...", flush=True)
+    raise RuntimeError(f"All Kaggle dataset slugs failed: {slugs}. Last error: {last_err}")
 
 
 def load_system_a_edge_iiot(
@@ -245,13 +334,213 @@ def load_system_b_cic_mitm(
     return X_df, y, meta
 
 
+def load_system_c_ciciot2023(
+    max_mitm: int = 25_000,
+    max_benign: int = 25_000,
+    random_state: int = 42,
+) -> Tuple[pd.DataFrame, np.ndarray, Dict]:
+    """Load CICIoT2023 MITM-ArpSpoofing + DNS_Spoofing vs. stratified BenignTraffic (capped 25k/25k)."""
+    override = os.environ.get("CICIOT2023_KAGGLE_SLUG")
+    slugs = (
+        (override,)
+        if override
+        else (
+            "madhavmalhotra/unb-cic-iot-dataset",
+            "agungpambudi/ciciot2023",
+            "subhajournal/iotintrusion",
+            "nikitamanaenkov/large-scale-attacks-in-iot-environment",
+        )
+    )
+    dataset_root, used_slug = _download_first_available_kaggle(slugs)
+    csv_files = sorted(dataset_root.rglob("*.csv"))
+    if not csv_files:
+        raise FileNotFoundError(f"No CSV files found under {dataset_root} (slug={used_slug})")
+
+    # Stream CSVs deterministically to cap memory & CPU runtime on Colab
+    rng = np.random.default_rng(random_state)
+    file_order = list(csv_files)
+    if len(file_order) > 1:
+        rng.shuffle(file_order)
+
+    mitm_chunks: List[pd.DataFrame] = []
+    benign_chunks: List[pd.DataFrame] = []
+    mitm_collected = 0
+    benign_collected = 0
+    label_col_found: str | None = None
+    raw_inventory: Dict[str, Any] | None = None
+
+    for csv_path in file_order:
+        if mitm_collected >= max_mitm and benign_collected >= max_benign:
+            break
+        try:
+            for chunk in pd.read_csv(csv_path, chunksize=100_000, low_memory=False):
+                chunk.columns = chunk.columns.str.strip()
+                if label_col_found is None:
+                    for cand in ("label", "Label", "Attack_type", "attack_cat"):
+                        if cand in chunk.columns:
+                            label_col_found = cand
+                            break
+                    if label_col_found is None:
+                        label_col_found = chunk.columns[-1]
+                    raw_inventory = build_raw_columns_inventory(chunk, "System C", f"CICIoT2023 ({used_slug})")
+
+                lbl = chunk[label_col_found].astype(str).str.strip().str.lower()
+                mitm_mask = lbl.str.contains("mitm|arpspoof|arp_spoof|dns_spoof|dnsspoof", regex=True)
+                benign_mask = lbl.str.contains("benign|normal", regex=True) & (~mitm_mask)
+
+                if mitm_collected < max_mitm and mitm_mask.any():
+                    sub_m = chunk.loc[mitm_mask]
+                    need = max_mitm - mitm_collected
+                    if len(sub_m) > need:
+                        sub_m = sub_m.sample(n=need, random_state=random_state)
+                    mitm_chunks.append(sub_m)
+                    mitm_collected += len(sub_m)
+
+                if benign_collected < max_benign and benign_mask.any():
+                    sub_b = chunk.loc[benign_mask]
+                    need = max_benign - benign_collected
+                    if len(sub_b) > need:
+                        sub_b = sub_b.sample(n=need, random_state=random_state)
+                    benign_chunks.append(sub_b)
+                    benign_collected += len(sub_b)
+
+                if mitm_collected >= max_mitm and benign_collected >= max_benign:
+                    break
+        except Exception as exc:
+            print(f"[WARNING] Skipping unreadable CICIoT2023 file {csv_path.name}: {exc}", flush=True)
+
+    if not mitm_chunks or not benign_chunks:
+        raise RuntimeError(
+            f"CICIoT2023 loader found mitm={mitm_collected}, benign={benign_collected} under {dataset_root}"
+        )
+
+    df_m = pd.concat(mitm_chunks, ignore_index=True)
+    df_b = pd.concat(benign_chunks, ignore_index=True)
+    if len(df_m) > max_mitm:
+        df_m = df_m.sample(n=max_mitm, random_state=random_state).reset_index(drop=True)
+    if len(df_b) > max_benign:
+        df_b = df_b.sample(n=max_benign, random_state=random_state).reset_index(drop=True)
+
+    df_all = pd.concat([df_m, df_b], ignore_index=True)
+    y = np.array([1] * len(df_m) + [0] * len(df_b), dtype=int)
+
+    if raw_inventory is None:
+        raw_inventory = build_raw_columns_inventory(df_all, "System C", f"CICIoT2023 ({used_slug})")
+
+    timestamps, ts_col = _extract_timestamps_from_df(df_all)
+    drop_labels = [label_col_found] if (label_col_found and label_col_found in df_all.columns) else []
+    raw_unstripped_df = df_all.drop(columns=drop_labels)
+
+    drop_ids = [c for c in CICIOT2023_IDENTIFIER_COLS if c in raw_unstripped_df.columns]
+    X_df = raw_unstripped_df.drop(columns=drop_ids)
+
+    meta = {
+        "system": "System C",
+        "dataset": "CICIoT2023 (MitM)",
+        "kaggle_slug": used_slug,
+        "network_type": "IoT Testbed (105 Real IoT Devices)",
+        "attack_types": "MITM-ArpSpoofing + DNS_Spoofing",
+        "sensors_included": 105,
+        "raw_total_rows": int(len(df_all)),
+        "raw_mitm_rows": int((y == 1).sum()),
+        "raw_benign_rows": int((y == 0).sum()),
+        "raw_unstripped_df": raw_unstripped_df,
+        "raw_columns_inventory": raw_inventory,
+        "timestamps": timestamps,
+        "timestamp_col": ts_col,
+    }
+    return X_df, y, meta
+
+
+def load_system_d_ton_iot(
+    max_mitm: int = 25_000,
+    max_normal: int = 25_000,
+    random_state: int = 42,
+) -> Tuple[pd.DataFrame, np.ndarray, Dict]:
+    """Load ToN-IoT Network MitM vs. stratified Normal flows (capped 25k/25k)."""
+    override = os.environ.get("TONIOT_KAGGLE_SLUG")
+    slugs = (
+        (override,)
+        if override
+        else (
+            "arnobbhowmik/ton-iot-network-dataset",
+            "dhoogla/toniot",
+            "siddhant/train-test-network-csv",
+        )
+    )
+    dataset_root, used_slug = _download_first_available_kaggle(slugs)
+
+    # Prefer train_test_network.csv, then any network CSV
+    csv_matches = list(dataset_root.rglob("train_test_network.csv"))
+    if not csv_matches:
+        csv_matches = sorted(dataset_root.rglob("*network*.csv")) or sorted(dataset_root.rglob("*.csv"))
+    if not csv_matches:
+        raise FileNotFoundError(f"No ToN-IoT CSV found under {dataset_root} (slug={used_slug})")
+
+    df = pd.read_csv(csv_matches[0], low_memory=False)
+    df.columns = df.columns.str.strip()
+    raw_inventory = build_raw_columns_inventory(df, "System D", f"ToN-IoT Network ({used_slug})")
+
+    # Identify attack-type column ('type' in standard ToN-IoT)
+    type_col = None
+    for cand in ("type", "Type", "attack_cat", "Attack_type", "Label"):
+        if cand in df.columns:
+            type_col = cand
+            break
+    if type_col is None:
+        raise ValueError(f"Could not find attack type column in ToN-IoT CSV columns: {list(df.columns)}")
+
+    t_vals = df[type_col].astype(str).str.strip().str.lower()
+    df_mitm = df.loc[t_vals.str.contains("mitm", regex=False)].copy()
+    df_norm = df.loc[t_vals.isin({"normal", "benign", "0"})].copy()
+
+    if len(df_mitm) == 0 or len(df_norm) == 0:
+        raise RuntimeError(f"ToN-IoT found mitm={len(df_mitm)}, normal={len(df_norm)} in {csv_matches[0].name}")
+
+    if len(df_mitm) > max_mitm:
+        df_mitm = df_mitm.sample(n=max_mitm, random_state=random_state)
+    if len(df_norm) > max_normal:
+        df_norm = df_norm.sample(n=max_normal, random_state=random_state)
+
+    df_all = pd.concat([df_mitm, df_norm], ignore_index=True)
+    y = np.array([1] * len(df_mitm) + [0] * len(df_norm), dtype=int)
+
+    timestamps, ts_col = _extract_timestamps_from_df(df_all)
+    drop_labels = [c for c in TONIOT_LABEL_COLS if c in df_all.columns]
+    if type_col not in drop_labels:
+        drop_labels.append(type_col)
+    raw_unstripped_df = df_all.drop(columns=drop_labels)
+
+    drop_existing = [c for c in TONIOT_DROP_COLS if c in df_all.columns]
+    if type_col not in drop_existing:
+        drop_existing.append(type_col)
+    X_df = df_all.drop(columns=drop_existing)
+
+    meta = {
+        "system": "System D",
+        "dataset": "ToN-IoT Network (MitM)",
+        "kaggle_slug": used_slug,
+        "network_type": "UNSW Cyber Range IoT/IIoT Network",
+        "attack_types": "MitM (Network Telemetry)",
+        "sensors_included": 1,
+        "raw_total_rows": int(len(df_all)),
+        "raw_mitm_rows": int((y == 1).sum()),
+        "raw_benign_rows": int((y == 0).sum()),
+        "raw_unstripped_df": raw_unstripped_df,
+        "raw_columns_inventory": raw_inventory,
+        "timestamps": timestamps,
+        "timestamp_col": ts_col,
+    }
+    return X_df, y, meta
+
+
 def generate_synthetic_system(
     system_name: str,
     n_samples: int = 2400,
     mitm_ratio: float = 0.25,
     random_state: int = 42,
 ) -> Tuple[pd.DataFrame, np.ndarray, Dict]:
-    """Generate realistic synthetic tabular traffic for offline CI/smoke testing."""
+    """Generate realistic synthetic tabular traffic for Systems A/B/C/D in offline --synthetic-test."""
     rng = np.random.default_rng(random_state)
     n_mitm = int(n_samples * mitm_ratio)
     n_norm = n_samples - n_mitm
@@ -272,6 +561,24 @@ def generate_synthetic_system(
             ["0", "0x0010", "0x0018"],
             ["0", "0x1a2b", "0x3c4d"],
         ]
+    elif system_name == "System C":
+        num_cols = [
+            "flow_duration", "Header_Length", "Protocol Type", "Duration",
+            "Rate", "Srate", "Drate", "syn_flag_number", "ack_flag_number",
+            "psh_flag_number", "rst_flag_number", "ARP", "DNS", "HTTP",
+            "Tot sum", "Min", "Max", "AVG", "Std", "IAT", "Magnitude",
+        ]
+        cat_cols = []
+        cat_vals = []
+    elif system_name == "System D":
+        num_cols = [
+            "duration", "src_bytes", "dst_bytes", "missed_bytes",
+            "src_pkts", "src_ip_bytes", "dst_pkts", "dst_ip_bytes",
+            "dns_qclass", "dns_qtype", "dns_rcode", "http_request_body_len",
+            "http_response_body_len", "http_status_code",
+        ]
+        cat_cols = ["proto", "service", "conn_state"]
+        cat_vals = [["tcp", "udp", "icmp"], ["-", "dns", "http", "ssl"], ["SF", "S0", "REJ", "RSTO"]]
     else:
         num_cols = [
             "bidirectional_duration_ms", "bidirectional_packets", "bidirectional_bytes",
@@ -305,13 +612,11 @@ def generate_synthetic_system(
         data[col] = np.concatenate([c0, c1])
 
     df = pd.DataFrame(data)
-    # Exact duplicates
-    dup_idx = rng.choice(len(df), size=120, replace=False)
+    dup_idx = rng.choice(len(df), size=min(120, len(df) // 10), replace=False)
     df_dup = df.iloc[dup_idx].copy()
     y_dup = y[dup_idx].copy()
 
-    # Near-duplicates with tiny jitter ~1e-4
-    near_idx = rng.choice(len(df), size=120, replace=False)
+    near_idx = rng.choice(len(df), size=min(120, len(df) // 10), replace=False)
     df_near = df.iloc[near_idx].copy()
     for col in num_cols[1:]:
         df_near[col] = df_near[col].astype(float) + rng.normal(0.0, 1e-4, size=len(df_near))
@@ -320,12 +625,11 @@ def generate_synthetic_system(
     df = pd.concat([df, df_dup, df_near], ignore_index=True)
     y = np.concatenate([y, y_dup, y_near])
 
-    # Build realistic raw unstripped DataFrame with L2/IP/ARP/timestamp columns
     raw_unstripped_df = df.copy()
     n_tot = len(df)
     base_ts = np.linspace(1_700_000_000_000.0, 1_700_003_600_000.0, n_tot)
-    perm = rng.permutation(n_tot)
-    ts_arr = base_ts[perm]
+    ts_arr = base_ts[rng.permutation(n_tot)]
+    timestamp_col = None
 
     if system_name == "System A":
         raw_unstripped_df["frame.time"] = ts_arr
@@ -337,51 +641,63 @@ def generate_synthetic_system(
             f"192.168.1.{1 + (i % 12)}" if lbl == 1 else f"192.168.0.{1 + (i % 5)}"
             for i, lbl in enumerate(y)
         ]
-        raw_unstripped_df["arp.src.proto_ipv4"] = [
-            "192.168.1.1" if lbl == 1 else "0" for lbl in y
-        ]
+        raw_unstripped_df["arp.src.proto_ipv4"] = ["192.168.1.1" if lbl == 1 else "0" for lbl in y]
         raw_unstripped_df["arp.dst.proto_ipv4"] = [
-            "192.168.1.1" if (lbl == 1 and i % 2 == 0) else "0"
-            for i, lbl in enumerate(y)
+            "192.168.1.1" if (lbl == 1 and i % 2 == 0) else "0" for i, lbl in enumerate(y)
         ]
         timestamp_col = "frame.time"
-    else:
+    elif system_name == "System B":
         raw_unstripped_df["bidirectional_first_seen_ms"] = ts_arr
-        # Simulate ARP spoofing MAC-IP churn on MitM flows
-        src_ips = []
-        dst_ips = []
-        src_macs = []
-        dst_macs = []
+        src_ips, dst_ips, src_macs, dst_macs = [], [], [], []
         for i, lbl in enumerate(y):
             if lbl == 1:
-                # Victim gateway IP claimed by two alternating MACs (legit + attacker)
-                ip_s = f"10.0.0.{1 + (i % 3)}"
-                mac_s = "aa:bb:cc:dd:ee:01" if (i % 2 == 0) else "de:ad:be:ef:00:99"
-                ip_d = f"10.0.0.{10 + (i % 20)}"
+                src_ips.append(f"10.0.0.{1 + (i % 3)}")
+                src_macs.append("aa:bb:cc:dd:ee:01" if (i % 2 == 0) else "de:ad:be:ef:00:99")
+                dst_ips.append(f"10.0.0.{10 + (i % 20)}")
             else:
-                host_id = 20 + (i % 30)
-                ip_s = f"10.0.0.{host_id}"
-                mac_s = f"00:11:22:33:44:{host_id:02x}"
-                ip_d = f"10.0.0.{1 + (i % 5)}"
-            src_ips.append(ip_s)
-            dst_ips.append(ip_d)
-            src_macs.append(mac_s)
+                h = 20 + (i % 30)
+                src_ips.append(f"10.0.0.{h}")
+                src_macs.append(f"00:11:22:33:44:{h:02x}")
+                dst_ips.append(f"10.0.0.{1 + (i % 5)}")
             dst_macs.append("ff:ff:ff:ff:ff:ff" if lbl == 1 else "00:11:22:33:44:01")
         raw_unstripped_df["src_ip"] = src_ips
         raw_unstripped_df["dst_ip"] = dst_ips
         raw_unstripped_df["src_mac"] = src_macs
         raw_unstripped_df["dst_mac"] = dst_macs
         timestamp_col = "bidirectional_first_seen_ms"
+    elif system_name == "System D":
+        raw_unstripped_df["ts"] = ts_arr / 1000.0
+        raw_unstripped_df["src_ip"] = [
+            f"172.16.1.{1 + (i % 3)}" if lbl == 1 else f"172.16.0.{20 + (i % 30)}"
+            for i, lbl in enumerate(y)
+        ]
+        raw_unstripped_df["dst_ip"] = [
+            f"172.16.1.{10 + (i % 18)}" if lbl == 1 else f"172.16.0.{1 + (i % 4)}"
+            for i, lbl in enumerate(y)
+        ]
+        timestamp_col = "ts"
+    else:
+        # System C (CICIoT2023): pure stateless aggregated flow features (no raw IP/MAC/timestamp)
+        ts_arr = None
+        timestamp_col = None
 
     raw_inventory = build_raw_columns_inventory(
         raw_unstripped_df, system_name, f"Synthetic-{system_name}"
     )
 
+    net_map = {
+        "System A": ("IoT/IIoT", "DNS + ARP (Synthetic)"),
+        "System B": ("Enterprise LAN", "ARP (Synthetic)"),
+        "System C": ("IoT Testbed (CICIoT2023)", "ARP + DNS Spoofing (Synthetic)"),
+        "System D": ("UNSW Cyber Range (ToN-IoT)", "MitM (Synthetic)"),
+    }
+    net_t, att_t = net_map.get(system_name, ("Network", "MitM (Synthetic)"))
+
     meta = {
         "system": system_name,
         "dataset": f"Synthetic-{system_name}",
-        "network_type": "IoT/IIoT" if system_name == "System A" else "Enterprise LAN",
-        "attack_types": "DNS + ARP (Synthetic)" if system_name == "System A" else "ARP (Synthetic)",
+        "network_type": net_t,
+        "attack_types": att_t,
         "sensors_included": 5 if system_name == "System A" else 1,
         "raw_total_rows": int(len(df)),
         "raw_mitm_rows": int((y == 1).sum()),
