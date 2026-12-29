@@ -76,6 +76,7 @@ def compute_stateful_features_within_split(
     dst_ip_col = _pick_col(df_ord, ("dst_ip", "ip.dst_host", "arp.dst.proto_ipv4"))
     src_mac_col = _pick_col(df_ord, ("src_mac",))
     arp_op_col = _pick_col(df_ord, ("arp.opcode",))
+    arp_grat_col = _pick_col(df_ord, ("arp.isgratuitous",))
     arp_src_ip_col = _pick_col(df_ord, ("arp.src.proto_ipv4",))
     arp_dst_ip_col = _pick_col(df_ord, ("arp.dst.proto_ipv4",))
 
@@ -92,6 +93,18 @@ def compute_stateful_features_within_split(
         if arp_op_col
         else np.zeros(n, dtype=np.float64)
     )
+    if arp_grat_col:
+        arp_grat_flags = (
+            df_ord[arp_grat_col]
+            .fillna(False)
+            .astype(str)
+            .str.strip()
+            .str.lower()
+            .isin({"true", "1", "1.0", "yes"})
+            .values
+        )
+    else:
+        arp_grat_flags = np.zeros(n, dtype=bool)
     arp_src_ips = _safe_str_col(df_ord, arp_src_ip_col) if arp_src_ip_col else [""] * n
     arp_dst_ips = _safe_str_col(df_ord, arp_dst_ip_col) if arp_dst_ip_col else [""] * n
 
@@ -183,7 +196,8 @@ def compute_stateful_features_within_split(
             is_grat = (
                 1
                 if (
-                    (arp_src_ips[i] and arp_src_ips[i] == arp_dst_ips[i])
+                    bool(arp_grat_flags[i])
+                    or (arp_src_ips[i] and arp_src_ips[i] == arp_dst_ips[i])
                     or (is_rep and not arp_dst_ips[i])
                 )
                 else 0

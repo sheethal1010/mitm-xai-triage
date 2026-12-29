@@ -60,21 +60,47 @@ def _parse_hex_or_float(series: pd.Series) -> pd.Series:
     return series.map(_conv).astype(np.float32)
 
 
+def _parse_bool_or_float(series: pd.Series) -> pd.Series:
+    """Convert tshark boolean strings ('True'/'False'), bools, or numeric values to float32."""
+    def _conv(v: Any) -> float:
+        if pd.isna(v):
+            return 0.0
+        if isinstance(v, (bool, np.bool_)):
+            return 1.0 if bool(v) else 0.0
+        s = str(v).strip().lower()
+        if s in ("true", "yes", "1", "1.0"):
+            return 1.0
+        if s in ("false", "no", "0", "0.0", ""):
+            return 0.0
+        try:
+            return float(s)
+        except ValueError:
+            return 0.0
+
+    return series.map(_conv).astype(np.float32)
+
+
 def _label_session_with_cooldown(
     df: pd.DataFrame,
     truth: Dict[str, Any],
     cooldown_sec: float = 5.0,
-) -> Tuple[pd.DataFrame, np.ndarray, int]:
-    """Label packets from ground-truth windows, dropping +/- cooldown_sec around attack transitions."""
+) -> Tuple[pd.DataFrame, np.ndarray, np.ndarray, int]:
+    """Label packets from ground-truth windows, dropping +/- cooldown_sec around attack transitions.
+
+    Supports both `truth["windows"]` (keys `start`, `end`, `type`) and
+    `truth["attack_windows"]` (keys `start_epoch`, `end_epoch`, `attack_type`).
+    """
     ts = pd.to_numeric(df["frame.time_epoch"], errors="coerce").values.astype(np.float64)
-    windows = truth.get("attack_windows", [])
+    windows = truth.get("windows") or truth.get("attack_windows") or []
 
     labels = np.zeros(len(df), dtype=int)
+    subtypes = np.full(len(df), "Benign", dtype=object)
     drop_mask = np.isnan(ts)
 
     for w in windows:
-        w_start = float(w["start_epoch"])
-        w_end = float(w["end_epoch"])
+        w_start = float(w.get("start", w.get("start_epoch")))
+        w_end = float(w.get("end", w.get("end_epoch")))
+        w_type = str(w.get("type", w.get("attack_type", "MitM")))
         # Drop +/- cooldown_sec around both start and end transitions
         near_start = np.abs(ts - w_start) <= cooldown_sec
         near_end = np.abs(ts - w_end) <= cooldown_sec
@@ -82,10 +108,16 @@ def _label_session_with_cooldown(
         # Strictly interior attack packets
         inside_clean = (ts > (w_start + cooldown_sec)) & (ts < (w_end - cooldown_sec))
         labels[inside_clean] = 1
+        subtypes[inside_clean] = w_type
 
     keep_mask = ~drop_mask
     n_dropped = int(drop_mask.sum())
-    return df.loc[keep_mask].reset_index(drop=True), labels[keep_mask], n_dropped
+    return (
+        df.loc[keep_mask].reset_index(drop=True),
+        labels[keep_mask],
+        subtypes[keep_mask],
+        n_dropped,
+    )
 
 
 def _engineer_stateless_packet_features(df_raw: pd.DataFrame) -> pd.DataFrame:
@@ -96,16 +128,18 @@ def _engineer_stateless_packet_features(df_raw: pd.DataFrame) -> pd.DataFrame:
         "ip.proto",
         "ip.ttl",
         "arp.opcode",
-        "arp.isgratuitous",
         "tcp.len",
         "udp.length",
         "dns.qry.type",
-        "dns.flags.response",
         "dns.count.answers",
     ]
     for col in numeric_direct:
         if col in df_raw.columns:
             out[col] = pd.to_numeric(df_raw[col], errors="coerce").fillna(0.0).astype(np.float32)
+
+    for bcol in ("arp.isgratuitous", "dns.flags.response"):
+        if bcol in df_raw.columns:
+            out[bcol] = _parse_bool_or_float(df_raw[bcol])
 
     if "tcp.flags" in df_raw.columns:
         out["tcp.flags"] = _parse_hex_or_float(df_raw["tcp.flags"])
@@ -180,7 +214,9 @@ def load_system_e_lab(
 
     raw_frames = []
     label_chunks = []
+    subtype_chunks = []
     session_chunks = []
+    per_session_breakdown: List[Dict[str, Any]] = []
     dropped_total = 0
     sessions_loaded: List[int] = []
 
@@ -202,13 +238,30 @@ def load_system_e_lab(
         with open(truth_path, "r", encoding="utf-8") as f:
             truth = json.load(f)
 
-        df_labeled, y_s, n_drop = _label_session_with_cooldown(df_s, truth, cooldown_sec=cooldown_sec)
+        df_labeled, y_s, sub_s, n_drop = _label_session_with_cooldown(
+            df_s, truth, cooldown_sec=cooldown_sec
+        )
         dropped_total += n_drop
         if len(df_labeled) == 0:
             continue
 
+        sub_counts = pd.Series(sub_s).value_counts().to_dict()
+        per_session_breakdown.append(
+            {
+                "session_id": int(sess_id),
+                "attacker_mac": truth.get("attacker_mac", truth.get("kali_mac_address")),
+                "raw_rows": int(len(df_s)),
+                "kept_rows": int(len(df_labeled)),
+                "boundary_dropped": int(n_drop),
+                "mitm_rows": int((y_s == 1).sum()),
+                "benign_rows": int((y_s == 0).sum()),
+                "subtype_counts": {str(k): int(v) for k, v in sub_counts.items()},
+            }
+        )
+
         raw_frames.append(df_labeled)
         label_chunks.append(y_s)
+        subtype_chunks.append(sub_s)
         session_chunks.append(np.full(len(df_labeled), sess_id, dtype=int))
         sessions_loaded.append(sess_id)
 
@@ -218,10 +271,14 @@ def load_system_e_lab(
 
     df_raw_all = pd.concat(raw_frames, ignore_index=True)
     y_all = np.concatenate(label_chunks)
+    subtypes_all = np.concatenate(subtype_chunks)
     session_ids = np.concatenate(session_chunks)
+    total_subtype_counts = {str(k): int(v) for k, v in pd.Series(subtypes_all).value_counts().items()}
 
     raw_inventory = build_raw_columns_inventory(df_raw_all, "System E", "VMware 4-Session Lab Capture")
     raw_unstripped_l2 = _attach_normalized_l2_columns(df_raw_all)
+    if "arp.isgratuitous" in raw_unstripped_l2.columns:
+        raw_unstripped_l2["arp.isgratuitous"] = _parse_bool_or_float(raw_unstripped_l2["arp.isgratuitous"])
     X_stateless = _engineer_stateless_packet_features(df_raw_all)
 
     timestamps = (
@@ -230,13 +287,21 @@ def load_system_e_lab(
         .values.astype(np.float64)
     )
 
+    print(
+        f"[LAB LOADER] Loaded {len(sessions_loaded)} sessions ({len(df_raw_all)} kept rows, "
+        f"{dropped_total} boundary rows dropped) | Subtypes: {total_subtype_counts}",
+        flush=True,
+    )
+
     meta: Dict[str, Any] = {
         "system": "System E",
         "dataset": "VMware 4-Session Lab Capture",
         "network_type": "Multi-Session Lab LAN (ARP + DNS Spoofing, MAC Rotated)",
-        "attack_types": "arpspoof + dnsspoof (4 sessions, 5s cooldown buffer)",
+        "attack_types": "ARP_Spoofing + DNS_Spoofing (4 sessions, +-5s cooldown buffer)",
         "sensors_included": len(sessions_loaded),
         "sessions_loaded": sessions_loaded,
+        "per_session_breakdown": per_session_breakdown,
+        "attack_subtype_counts": total_subtype_counts,
         "boundary_packets_dropped": int(dropped_total),
         "raw_total_rows": int(len(df_raw_all)),
         "raw_mitm_rows": int((y_all == 1).sum()),

@@ -89,7 +89,7 @@ def tune_rf_with_groupkfold(
         param_grid=param_grid,
         cv=gkf,
         scoring="f1",
-        n_jobs=-1,
+        n_jobs=1,  # base_rf already uses n_jobs=-1 threads; avoids nested loky process bloat
     )
     grid.fit(X_train_raw, y_train, groups=groups_train)
     return grid.best_estimator_, float(grid.best_score_)

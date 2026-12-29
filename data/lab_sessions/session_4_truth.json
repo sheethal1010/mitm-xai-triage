@@ -1,0 +1,10 @@
+{
+  "session": "session_4",
+  "attacker_mac": "00:0c:29:fb:28:44",
+  "ubuntu_ip": "192.168.152.131",
+  "meta_ip": "192.168.152.132",
+  "windows": [
+    {"type": "ARP_Spoofing", "start": 1798504367.685359437, "end": 1798504487.696799672},
+    {"type": "DNS_Spoofing", "start": 1798504577.713147329, "end": 1798504697.733171679}
+  ]
+}

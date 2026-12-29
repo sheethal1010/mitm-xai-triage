@@ -4,9 +4,11 @@ kaggle.json
 *.key
 
 # Data & caches
-data/
+data/*
+!data/lab_sessions/
 *.csv
 !results/*.csv
+!data/lab_sessions/*.csv
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
