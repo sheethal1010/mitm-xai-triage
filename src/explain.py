@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -23,7 +24,7 @@ PLAYBOOK_MAP = {
         "Correlate alert timestamp in SIEM/switch CAM table to identify and isolate the spoofing "
         "host, enable Dynamic ARP Inspection (DAI), and clear poisoned ARP caches."
     ),
-    ("System B", 0): "Log as normal enterprise LAN flow; close alert.",
+    ("System B", 0): "Log as normal smart-home IoT LAN (UNSW/CIC MitM) flow; close alert.",
     ("System C", 1): (
         "Correlate alert timestamp with IoT gateway DHCP/ARP tables to isolate spoofing IoT device, "
         "enable Dynamic ARP Inspection (DAI), and verify internal DNS resolver integrity."
@@ -80,7 +81,7 @@ def tune_rf_with_groupkfold(
     base_rf = RandomForestClassifier(
         class_weight="balanced",
         random_state=random_state,
-        n_jobs=-1,
+        n_jobs=2 if os.name == "nt" else -1,
     )
     n_splits = min(5, max(2, len(np.unique(groups_train))))
     gkf = GroupKFold(n_splits=n_splits)

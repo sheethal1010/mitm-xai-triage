@@ -1,0 +1,15 @@
+{
+  "session_id": "session_5",
+  "tool": "ettercap",
+  "attacker_mac": "02:aa:bb:cc:dd:05",
+  "victim_ip": "192.168.152.131",
+  "target_ip": "192.168.152.132",
+  "benign_churn_windows": [
+    {"start": 1798532003, "end": 1798532090, "type": "Benign_GARP_Churn"},
+    {"start": 1798532441, "end": 1798532459, "type": "Benign_GARP_Churn"}
+  ],
+  "windows": [
+    {"start": 1798532105, "end": 1798532198, "type": "ARP_Spoofing"},
+    {"start": 1798532273, "end": 1798532366, "type": "DNS_Spoofing"}
+  ]
+}

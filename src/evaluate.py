@@ -1,8 +1,9 @@
-"""Sprint 2 (v4) evaluation: unified 5-dataset audit, fast FAISS NN, B=5000 PR-AUC & Val-F1 bootstrap, and 300-DPI plots."""
+"""v5 Evaluation: stratified fixed-n_train 5-stage audit, MCC/normalized-lift, 5-seed epsilon sweep, Real Arpwatch bootstrap, & 300-DPI plots."""
 
 from __future__ import annotations
 
 import ctypes
+import gc
 import os
 import platform
 import time
@@ -22,6 +23,7 @@ from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
     f1_score,
+    matthews_corrcoef,
     precision_score,
     recall_score,
     roc_auc_score,
@@ -35,7 +37,7 @@ from sklearn.svm import LinearSVC
 from sklearn.tree import DecisionTreeClassifier
 from statsmodels.stats.multitest import multipletests
 
-from .data_loader import SYSTEM_A_SHORTCUT_PREFIXES, get_shortcut_spec
+from .data_loader import get_shortcut_spec
 from .explain import compute_shap_for_rf
 from .preprocess import (
     PreparedData,
@@ -48,7 +50,11 @@ from .preprocess import (
     time_ordered_split_and_transform,
 )
 from .retrieval import SklearnAutoencoder, evaluate_retrieval
-from .stateful import compute_stateful_features_within_split
+from .stateful import (
+    RealArpwatchBaseline,
+    compute_causal_stateful_features_stream,
+    compute_v5_binary_metrics,
+)
 
 
 def _fast_1nn_distances(X_train: np.ndarray, X_test: np.ndarray) -> np.ndarray:
@@ -179,16 +185,27 @@ def _score_predictions(
     preds: np.ndarray,
     scores: np.ndarray | None = None,
 ) -> Dict[str, float]:
-    out = {
+    pi = float((y_true == 1).mean()) if len(y_true) > 0 else 0.0
+    score_vec = scores if scores is not None else preds
+    has_both = len(np.unique(y_true)) == 2
+    pr_auc = float(average_precision_score(y_true, score_vec)) if has_both else float("nan")
+    roc_auc = float(roc_auc_score(y_true, score_vec)) if has_both else float("nan")
+    raw_lift = (pr_auc - pi) if has_both else float("nan")
+    norm_lift = ((pr_auc - pi) / max(1.0 - pi, 1e-12)) if has_both else float("nan")
+    mcc = float(matthews_corrcoef(y_true, preds)) if has_both else 0.0
+    f1_triv = (2.0 * pi / (1.0 + pi)) if pi > 0 else 0.0
+    return {
         "Accuracy": float(accuracy_score(y_true, preds)),
         "Precision": float(precision_score(y_true, preds, zero_division=0)),
         "Recall": float(recall_score(y_true, preds, zero_division=0)),
         "F1": float(f1_score(y_true, preds, zero_division=0)),
+        "MCC": round(mcc, 4),
+        "PR_AUC": round(pr_auc, 4) if np.isfinite(pr_auc) else float("nan"),
+        "Raw_Lift": round(raw_lift, 4) if np.isfinite(raw_lift) else float("nan"),
+        "Normalized_Lift": round(norm_lift, 4) if np.isfinite(norm_lift) else float("nan"),
+        "F1_Trivial_AllPos": round(f1_triv, 4),
+        "ROC_AUC": round(roc_auc, 4) if np.isfinite(roc_auc) else float("nan"),
     }
-    score_vec = scores if scores is not None else preds
-    out["PR_AUC"] = float(average_precision_score(y_true, score_vec)) if len(np.unique(y_true)) == 2 else float("nan")
-    out["ROC_AUC"] = float(roc_auc_score(y_true, score_vec)) if len(np.unique(y_true)) == 2 else float("nan")
-    return out
 
 
 def _get_continuous_scores(clf: Any, X: np.ndarray) -> np.ndarray:
@@ -267,7 +284,7 @@ def fit_and_eval_with_val_threshold(
     random_state: int = 42,
     return_probs: bool = False,
 ) -> Dict[str, Any]:
-    """Fit unified estimator on full training set, tune Val_Threshold inside train, evaluate on test."""
+    """Fit unified estimator on full training set, tune Val_Threshold inside train, evaluate v5 metrics on test."""
     val_thresh = select_validation_threshold_leak_free(
         X_train, y_train, groups_train, rf_template, is_group_split=is_group_split, random_state=random_state
     )
@@ -277,19 +294,25 @@ def fit_and_eval_with_val_threshold(
     scores = _get_continuous_scores(clf, X_test)
     preds_vt = (scores >= val_thresh).astype(int)
 
-    test_prev = float((y_test == 1).mean())
     f1_05 = float(f1_score(y_test, preds_05, zero_division=0))
-    f1_vt = float(f1_score(y_test, preds_vt, zero_division=0))
-    pr_auc = float(average_precision_score(y_test, scores)) if len(np.unique(y_test)) == 2 else float("nan")
-    roc_auc = float(roc_auc_score(y_test, scores)) if len(np.unique(y_test)) == 2 else float("nan")
+    v5_m = compute_v5_binary_metrics(y_test, scores, threshold=val_thresh, preds_override=preds_vt)
 
     out: Dict[str, Any] = {
         "rf_f1_default05": round(f1_05, 4),
-        "rf_f1_val_tuned": round(f1_vt, 4),
-        "val_threshold": round(val_thresh, 4),
-        "pr_auc": round(pr_auc, 4),
-        "roc_auc": round(roc_auc, 4),
-        "pr_auc_lift_over_chance": round(pr_auc - test_prev, 4),
+        "rf_f1_val_tuned": v5_m["f1_val_tuned"],
+        "f1_val_tuned": v5_m["f1_val_tuned"],
+        "f1_trivial_all_pos": v5_m["f1_trivial_all_pos"],
+        "val_threshold": v5_m["val_threshold"],
+        "pr_auc": v5_m["pr_auc"],
+        "roc_auc": v5_m["roc_auc"],
+        "raw_lift": v5_m["raw_lift"],
+        "normalized_lift": v5_m["normalized_lift"],
+        "mcc": v5_m["mcc"],
+        "pr_auc_lift_over_chance": v5_m["raw_lift"],
+        "n_train": int(len(y_train)),
+        "n_test": int(len(y_test)),
+        "pi_train": round(float((y_train == 1).mean()), 4),
+        "pi_test": v5_m["pi_test"],
     }
     if return_probs:
         out["_probs"] = scores
@@ -303,37 +326,44 @@ def _make_audit_row(
     stage_label: str,
     prep: PreparedData,
     eval_res: Dict[str, Any],
+    n_exact_groups: int,
+    n_eps_clusters: int,
     notes: str = "",
 ) -> Dict[str, Any]:
-    train_mitm_pct = float((prep.y_train == 1).mean())
+    pi_train = round(float((prep.y_train == 1).mean()), 4)
     test_mitm_count = int((prep.y_test == 1).sum())
-    test_mitm_pct = float((prep.y_test == 1).mean())
+    pi_test = round(float((prep.y_test == 1).mean()), 4)
     u_tr_g = int(len(np.unique(prep.groups_train)))
     u_te_g = int(len(np.unique(prep.groups_test)))
     u_te_mitm_g = int(len(np.unique(prep.groups_test[prep.y_test == 1]))) if test_mitm_count > 0 else 0
     return {
         "System": sys_name,
         "Stage": stage_label,
-        "Train_Rows": int(len(prep.y_train)),
-        "Test_Rows": int(len(prep.y_test)),
-        "Train_MitM_Pct": round(train_mitm_pct, 4),
+        "n_train": int(len(prep.y_train)),
+        "n_test": int(len(prep.y_test)),
+        "pi_train": pi_train,
+        "pi_test": pi_test,
         "Test_MitM_Count": test_mitm_count,
-        "Test_MitM_Pct": round(test_mitm_pct, 4),
+        "n_exact_groups": int(n_exact_groups),
+        "n_eps_clusters": int(n_eps_clusters),
         "Unique_Train_Groups": u_tr_g,
         "Unique_Test_Groups": u_te_g,
         "Unique_Test_MitM_Groups": u_te_mitm_g,
         "RF_F1_Default05": eval_res["rf_f1_default05"],
-        "RF_F1_ValTuned": eval_res["rf_f1_val_tuned"],
+        "f1_val_tuned": eval_res["f1_val_tuned"],
+        "f1_trivial_all_pos": eval_res["f1_trivial_all_pos"],
         "Val_Threshold": eval_res["val_threshold"],
-        "RF_PR_AUC": eval_res["pr_auc"],
+        "pr_auc": eval_res["pr_auc"],
+        "raw_lift": eval_res["raw_lift"],
+        "normalized_lift": eval_res["normalized_lift"],
+        "mcc": eval_res["mcc"],
         "RF_ROC_AUC": eval_res["roc_auc"],
-        "PR_AUC_Lift_Over_Chance": eval_res["pr_auc_lift_over_chance"],
         "Features": int(len(prep.feature_names)),
         "Notes": notes,
     }
 
 
-def run_progressive_leakage_audit_v3(
+def run_progressive_leakage_audit_v5(
     X_df: pd.DataFrame,
     y: np.ndarray,
     meta: Dict[str, Any],
@@ -343,16 +373,27 @@ def run_progressive_leakage_audit_v3(
     random_state: int = 42,
     run_isolated: bool = True,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Unified 5-stage progressive audit (S1..S5) + optional isolated single-control ablations."""
+    """v5 Unified 5-stage progressive audit with stratified group splits, fixed n_train, & Stage 3b size-matched control."""
     sys_name = meta["system"]
     raw_unstripped = meta.get("raw_unstripped_df", X_df)
     raw_drop, ohe_pref = get_shortcut_spec(sys_name)
 
+    n_exact_groups = int(data_stage3.n_unique_groups)
+    n_eps_clusters = int(data_stage4.n_unique_groups)
+
+    # Fixed training set size across Stages 1, 2, 3b (size-matched), 4, and 5 so n_train does not confound drops
+    fixed_n_train = min(
+        int(round(len(y) * 0.70)),
+        int(len(data_stage3.train_idx)),
+        int(len(data_stage4.train_idx)),
+    )
+
     prog_rows: List[Dict[str, Any]] = []
 
-    # Stage 1: Naive random 70/30 (unstripped, uncoerced, no dedup)
+    # Stage 1: Naive random 70/30 (unstripped, uncoerced, fixed n_train)
     data_s1 = random_split_and_transform(
-        raw_unstripped, y, test_size=0.30, coerce_numeric=False, random_state=random_state
+        raw_unstripped, y, test_size=0.30, coerce_numeric=False,
+        random_state=random_state, max_train_rows=fixed_n_train,
     )
     res_s1 = fit_and_eval_with_val_threshold(
         data_s1.X_train_raw, data_s1.y_train, data_s1.groups_train,
@@ -363,15 +404,15 @@ def run_progressive_leakage_audit_v3(
         _make_audit_row(
             sys_name,
             "Stage 1: Naive Random 70/30 (Unstripped, Uncoerced)",
-            data_s1,
-            res_s1,
-            notes="Direct identifiers kept; string-vs-float uncoerced; random split",
+            data_s1, res_s1, n_exact_groups, n_eps_clusters,
+            notes=f"Direct IDs kept; uncoerced; fixed n_train={fixed_n_train}",
         )
     )
 
-    # Stage 2: Identifier-stripped + strict pd.to_numeric coercion (random 70/30)
+    # Stage 2: ID-stripped + numeric coercion (random 70/30, fixed n_train)
     data_s2 = random_split_and_transform(
-        X_df, y, test_size=0.30, coerce_numeric=True, random_state=random_state
+        X_df, y, test_size=0.30, coerce_numeric=True,
+        random_state=random_state, max_train_rows=fixed_n_train,
     )
     res_s2 = fit_and_eval_with_val_threshold(
         data_s2.X_train_raw, data_s2.y_train, data_s2.groups_train,
@@ -382,13 +423,12 @@ def run_progressive_leakage_audit_v3(
         _make_audit_row(
             sys_name,
             "Stage 2: ID-Stripped + Numeric Coercion (Random 70/30)",
-            data_s2,
-            res_s2,
-            notes="Direct IDs stripped & strict pd.to_numeric; duplicates split randomly",
+            data_s2, res_s2, n_exact_groups, n_eps_clusters,
+            notes=f"Direct IDs stripped & coerced; fixed n_train={fixed_n_train}",
         )
     )
 
-    # Stage 3: Exact-fingerprint GroupShuffleSplit
+    # Stage 3: Exact-fingerprint Stratified GroupSplit (matches Tables 3 & 4 identically!)
     res_s3 = fit_and_eval_with_val_threshold(
         data_stage3.X_train_raw, data_stage3.y_train, data_stage3.groups_train,
         data_stage3.X_test_raw, data_stage3.y_test,
@@ -397,37 +437,62 @@ def run_progressive_leakage_audit_v3(
     prog_rows.append(
         _make_audit_row(
             sys_name,
-            "Stage 3: Exact-Fingerprint GroupShuffleSplit",
-            data_stage3,
-            res_s3,
-            notes="Zero exact-row duplicates crossing train/test (matches Tables 3 & 4)",
+            "Stage 3: Exact-Fingerprint Stratified GroupSplit",
+            data_stage3, res_s3, n_exact_groups, n_eps_clusters,
+            notes="Zero exact-row duplicates crossing train/test (matches Tables 3 & 4 identically)",
         )
     )
 
-    # Stage 4: True Euclidean distance epsilon-clustered GroupShuffleSplit (eps=0.01)
+    # Stage 3b: Size-Matched Stage 3 Control (exact same fixed_n_train as Stage 4)
+    data_s3b = group_aware_split_and_transform(
+        X_df, y, test_size=0.30, n_pca=16, random_state=random_state,
+        dedup_mode="exact", stratified=True, max_train_rows=fixed_n_train,
+    )
+    res_s3b = fit_and_eval_with_val_threshold(
+        data_s3b.X_train_raw, data_s3b.y_train, data_s3b.groups_train,
+        data_s3b.X_test_raw, data_s3b.y_test,
+        rf_template=best_rf_template, is_group_split=True, random_state=random_state,
+    )
+    prog_rows.append(
+        _make_audit_row(
+            sys_name,
+            "Stage 3b: Exact-Fingerprint Size-Matched Control",
+            data_s3b, res_s3b, n_exact_groups, n_eps_clusters,
+            notes=f"Exact Stratified GroupSplit capped to fixed n_train={fixed_n_train} (size-matched to S4)",
+        )
+    )
+
+    # Stage 4: True Euclidean distance epsilon-clustered Stratified GroupSplit (eps=0.01)
+    # Use fixed_n_train-capped version if Stage 4 had slightly more train rows than fixed_n_train
+    if len(data_stage4.train_idx) > fixed_n_train:
+        full_g4 = np.empty(len(y), dtype=int)
+        full_g4[data_stage4.train_idx] = data_stage4.groups_train
+        full_g4[data_stage4.test_idx] = data_stage4.groups_test
+        data_s4_eval = group_aware_split_and_transform(
+            X_df, y, test_size=0.30, n_pca=16, random_state=random_state,
+            dedup_mode="epsilon", eps=0.01, precomputed_groups=full_g4,
+            stratified=True, max_train_rows=fixed_n_train,
+        )
+    else:
+        data_s4_eval = data_stage4
+
     res_s4 = fit_and_eval_with_val_threshold(
-        data_stage4.X_train_raw, data_stage4.y_train, data_stage4.groups_train,
-        data_stage4.X_test_raw, data_stage4.y_test,
+        data_s4_eval.X_train_raw, data_s4_eval.y_train, data_s4_eval.groups_train,
+        data_s4_eval.X_test_raw, data_s4_eval.y_test,
         rf_template=best_rf_template, is_group_split=True, random_state=random_state,
     )
     prog_rows.append(
         _make_audit_row(
             sys_name,
             "Stage 4: True-Distance Epsilon-Clustered Split (eps=0.01)",
-            data_stage4,
-            res_s4,
-            notes="FAISS range_search(eps=0.01) + connected_components on standardized features",
+            data_s4_eval, res_s4, n_exact_groups, n_eps_clusters,
+            notes=f"FAISS range_search(eps=0.01) StratifiedGroupKFold; fixed n_train={len(data_s4_eval.y_train)}",
         )
     )
 
-    # Stage 5: Indirect-shortcut ablation on Stage 4 split
+    # Stage 5: Indirect-shortcut ablation on Stage 4 split (exact same train/test indices)
     data_s5, dropped_s5 = drop_shortcut_columns_from_prepared(
-        X_df,
-        y,
-        data_stage4,
-        raw_drop_cols=raw_drop,
-        ohe_drop_prefixes=ohe_pref,
-        random_state=random_state,
+        X_df, y, data_s4_eval, raw_drop_cols=raw_drop, ohe_drop_prefixes=ohe_pref, random_state=random_state
     )
     res_s5 = fit_and_eval_with_val_threshold(
         data_s5.X_train_raw, data_s5.y_train, data_s5.groups_train,
@@ -438,66 +503,50 @@ def run_progressive_leakage_audit_v3(
         _make_audit_row(
             sys_name,
             "Stage 5: Indirect-Shortcut Ablation (on Stage 4 Split)",
-            data_s5,
-            res_s5,
+            data_s5, res_s5, n_exact_groups, n_eps_clusters,
             notes=f"Dropped shortcuts ({len(dropped_s5)}): {', '.join(dropped_s5) if dropped_s5 else 'none'}",
         )
     )
 
     iso_rows: List[Dict[str, Any]] = []
     if run_isolated:
-        base_f1 = res_s1["rf_f1_val_tuned"]
-        base_pr = res_s1["pr_auc"]
+        base_f1 = res_s1["f1_val_tuned"]
+        base_nl = res_s1["normalized_lift"]
 
         def _add_iso(label: str, prep: PreparedData, res: Dict[str, Any], note: str) -> None:
-            r = _make_audit_row(sys_name, label, prep, res, notes=note)
-            r["Delta_F1_ValTuned_vs_Base"] = round(res["rf_f1_val_tuned"] - base_f1, 4)
-            r["Delta_PR_AUC_vs_Base"] = round(res["pr_auc"] - base_pr, 4)
+            r = _make_audit_row(sys_name, label, prep, res, n_exact_groups, n_eps_clusters, notes=note)
+            r["Delta_F1_ValTuned_vs_Base"] = round(res["f1_val_tuned"] - base_f1, 4)
+            r["Delta_NormLift_vs_Base"] = round(res["normalized_lift"] - base_nl, 4)
             iso_rows.append(r)
 
         _add_iso("Base: Naive Random 70/30 (No Controls)", data_s1, res_s1, "Reference unstripped random split")
-        _add_iso(
-            "Isolated Control 1: ID Stripping + Numeric Coercion Only",
-            data_s2,
-            res_s2,
-            "Applied to Base without exact/distance dedup or shortcut removal",
-        )
+        _add_iso("Isolated Control 1: ID Stripping + Coercion Only", data_s2, res_s2, "Applied to Base")
+
         data_iso_exact = group_aware_split_and_transform(
-            raw_unstripped, y, test_size=0.30, dedup_mode="exact", coerce_numeric=False, random_state=random_state
+            raw_unstripped, y, test_size=0.30, dedup_mode="exact", coerce_numeric=False,
+            random_state=random_state, stratified=True, max_train_rows=fixed_n_train,
         )
         res_iso_exact = fit_and_eval_with_val_threshold(
             data_iso_exact.X_train_raw, data_iso_exact.y_train, data_iso_exact.groups_train,
             data_iso_exact.X_test_raw, data_iso_exact.y_test,
             rf_template=best_rf_template, is_group_split=True, random_state=random_state,
         )
-        _add_iso(
-            "Isolated Control 2: Exact-Fingerprint Dedup Only",
-            data_iso_exact,
-            res_iso_exact,
-            "Exact GroupShuffleSplit on unstripped/uncoerced Base",
-        )
+        _add_iso("Isolated Control 2: Exact-Fingerprint Dedup Only", data_iso_exact, res_iso_exact, "On Base")
+
         data_iso_eps = group_aware_split_and_transform(
-            raw_unstripped, y, test_size=0.30, dedup_mode="epsilon", eps=0.01, coerce_numeric=False, random_state=random_state
+            raw_unstripped, y, test_size=0.30, dedup_mode="epsilon", eps=0.01, coerce_numeric=False,
+            random_state=random_state, stratified=True, max_train_rows=fixed_n_train,
         )
         res_iso_eps = fit_and_eval_with_val_threshold(
             data_iso_eps.X_train_raw, data_iso_eps.y_train, data_iso_eps.groups_train,
             data_iso_eps.X_test_raw, data_iso_eps.y_test,
             rf_template=best_rf_template, is_group_split=True, random_state=random_state,
         )
-        _add_iso(
-            "Isolated Control 3: Distance Clustering (eps=0.01) Only",
-            data_iso_eps,
-            res_iso_eps,
-            "True Euclidean eps=0.01 clustering on unstripped/uncoerced Base",
-        )
+        _add_iso("Isolated Control 3: Distance Clustering (eps=0.01) Only", data_iso_eps, res_iso_eps, "On Base")
+
         data_iso_short, dropped_iso = drop_shortcut_columns_from_prepared(
-            raw_unstripped,
-            y,
-            data_s1,
-            raw_drop_cols=raw_drop,
-            ohe_drop_prefixes=ohe_pref,
-            random_state=random_state,
-            coerce_numeric=False,
+            raw_unstripped, y, data_s1, raw_drop_cols=raw_drop, ohe_drop_prefixes=ohe_pref,
+            random_state=random_state, coerce_numeric=False,
         )
         res_iso_short = fit_and_eval_with_val_threshold(
             data_iso_short.X_train_raw, data_iso_short.y_train, data_iso_short.groups_train,
@@ -506,34 +555,29 @@ def run_progressive_leakage_audit_v3(
         )
         _add_iso(
             "Isolated Control 4: Indirect-Shortcut Removal Only",
-            data_iso_short,
-            res_iso_short,
-            f"Dropped shortcuts only ({len(dropped_iso)}) on Base random split",
+            data_iso_short, res_iso_short, f"Dropped shortcuts ({len(dropped_iso)}) on Base",
         )
-        _add_iso(
-            "All Controls Combined (Stage 5)",
-            data_s5,
-            res_s5,
-            "ID stripping + coercion + true eps=0.01 clustering + shortcut removal",
-        )
+        _add_iso("All Controls Combined (Stage 5)", data_s5, res_s5, "All v5 leakage controls")
 
     return pd.DataFrame(prog_rows), pd.DataFrame(iso_rows)
 
 
-def run_system_a_iterative_shap_ablation(
+def run_iterative_shap_ablation(
     data_stage4: PreparedData,
+    system_name: str,
     best_rf_template: RandomForestClassifier,
     max_steps: int = 20,
     max_shap_samples: int = 250,
     random_state: int = 42,
 ) -> pd.DataFrame:
-    """Iteratively ablate top TreeSHAP features on System A past tcp.flags/tcp.checksum until F1/PR-AUC drops."""
+    """Iteratively ablate top TreeSHAP features (used on System A Edge-IIoTset and System C CICIoT2023)."""
     cur_names = list(data_stage4.feature_names)
     cur_X_tr = data_stage4.X_train_raw.copy()
     cur_X_te = data_stage4.X_test_raw.copy()
     y_tr = data_stage4.y_train
     y_te = data_stage4.y_test
     g_tr = data_stage4.groups_train
+    _, init_prefixes = get_shortcut_spec(system_name)
 
     rows: List[Dict[str, Any]] = []
 
@@ -544,35 +588,46 @@ def run_system_a_iterative_shap_ablation(
         )
         rows.append(
             {
+                "System": system_name,
                 "Step": step,
                 "Dropped_Feature": dropped_label,
                 "Top_Mean_Abs_SHAP": round(top_shap, 6),
                 "Remaining_Features": len(names_m),
+                "n_train": res["n_train"],
+                "n_test": res["n_test"],
+                "pi_test": res["pi_test"],
                 "RF_F1_Default05": res["rf_f1_default05"],
-                "RF_F1_ValTuned": res["rf_f1_val_tuned"],
+                "f1_val_tuned": res["f1_val_tuned"],
+                "f1_trivial_all_pos": res["f1_trivial_all_pos"],
                 "Val_Threshold": res["val_threshold"],
-                "RF_PR_AUC": res["pr_auc"],
+                "pr_auc": res["pr_auc"],
+                "raw_lift": res["raw_lift"],
+                "normalized_lift": res["normalized_lift"],
+                "mcc": res["mcc"],
                 "RF_ROC_AUC": res["roc_auc"],
-                "PR_AUC_Lift_Over_Chance": res["pr_auc_lift_over_chance"],
             }
         )
-        return res["_clf"], res["rf_f1_val_tuned"], res["pr_auc"]
+        return res["_clf"], res["f1_val_tuned"], res["pr_auc"]
 
     clf, base_f1, base_pr = _record(0, "None (Stage 4 Baseline)", 0.0, cur_X_tr, cur_X_te, cur_names)
 
-    keep_mask = [
-        not any(f.lower() == p or f.lower().startswith(f"{p}_") for p in SYSTEM_A_SHORTCUT_PREFIXES)
-        for f in cur_names
-    ]
-    dropped_init = [f for f, k in zip(cur_names, keep_mask) if not k]
-    if dropped_init and any(keep_mask):
-        idx_keep = np.where(keep_mask)[0]
-        cur_X_tr = cur_X_tr[:, idx_keep]
-        cur_X_te = cur_X_te[:, idx_keep]
-        cur_names = [cur_names[i] for i in idx_keep]
-        clf, cur_f1, cur_pr = _record(
-            1, f"Initial zero-flag shortcuts ({', '.join(dropped_init)})", 0.0, cur_X_tr, cur_X_te, cur_names
-        )
+    # For System A drop initial zero-flag shortcuts as Step 1; for System C go purely top-SHAP one-by-one!
+    if system_name == "System A":
+        keep_mask = [
+            not any(f.lower() == p or f.lower().startswith(f"{p}_") for p in init_prefixes)
+            for f in cur_names
+        ]
+        dropped_init = [f for f, k in zip(cur_names, keep_mask) if not k]
+        if dropped_init and any(keep_mask):
+            idx_keep = np.where(keep_mask)[0]
+            cur_X_tr = cur_X_tr[:, idx_keep]
+            cur_X_te = cur_X_te[:, idx_keep]
+            cur_names = [cur_names[i] for i in idx_keep]
+            clf, cur_f1, cur_pr = _record(
+                1, f"Initial zero-flag shortcuts ({', '.join(dropped_init)})", 0.0, cur_X_tr, cur_X_te, cur_names
+            )
+        else:
+            cur_f1, cur_pr = base_f1, base_pr
     else:
         cur_f1, cur_pr = base_f1, base_pr
 
@@ -593,7 +648,7 @@ def run_system_a_iterative_shap_ablation(
         clf, cur_f1, cur_pr = _record(step, top_feat, top_val, cur_X_tr, cur_X_te, cur_names)
         step += 1
 
-        if step >= 10 and (base_f1 - cur_f1 >= 0.20) and (base_pr - cur_pr >= 0.20):
+        if step >= 12 and (base_f1 - cur_f1 >= 0.25) and (base_pr - cur_pr >= 0.25):
             break
 
     return pd.DataFrame(rows)
@@ -605,51 +660,95 @@ def run_epsilon_sweep(
     system_name: str,
     best_rf_template: RandomForestClassifier,
     eps_values: Iterable[float] = (0.001, 0.005, 0.01, 0.02, 0.05, 0.1),
-    random_state: int = 42,
+    seeds: Tuple[int, ...] = (42, 101, 202, 303, 404),
 ) -> Tuple[pd.DataFrame, Dict[float, np.ndarray]]:
-    """True Euclidean distance connected-component epsilon sweep via single FAISS range_search."""
+    """v5 Stratified 5-seed Euclidean distance connected-component epsilon sweep (mean +/- SD)."""
     df_clean, numeric_cols, categorical_cols = clean_and_coerce_features(X_df)
     eps_list = sorted(float(e) for e in eps_values)
     groups_by_eps = compute_multi_epsilon_groups(df_clean, numeric_cols, categorical_cols, eps_list)
 
+    n_exact_groups = int(len(pd.factorize(pd.util.hash_pandas_object(df_clean, index=False))[1]))
+
     rows: List[Dict[str, Any]] = []
     for eps in eps_list:
         groups = groups_by_eps[eps]
-        prep = split_with_precomputed_groups(
-            df_clean=df_clean,
-            numeric_cols=numeric_cols,
-            categorical_cols=categorical_cols,
-            y=y,
-            groups=groups,
-            test_size=0.30,
-            n_pca=16,
-            random_state=random_state,
-            split_mode=f"true_distance_eps_{eps}",
+        n_eps_clusters = int(len(np.unique(groups)))
+
+        pr_list, rl_list, nl_list, mcc_list, f1_list, f1t_list, pi_list, med_d_list, p05_d_list = (
+            [], [], [], [], [], [], [], [], []
         )
-        res = fit_and_eval_with_val_threshold(
-            prep.X_train_raw, prep.y_train, prep.groups_train,
-            prep.X_test_raw, prep.y_test,
-            rf_template=best_rf_template, is_group_split=True, random_state=random_state,
-        )
-        d1 = _fast_1nn_distances(prep.X_train_scaled, prep.X_test_scaled)
+        n_tr_list, n_te_list = [], []
+
+        for seed in seeds:
+            prep = split_with_precomputed_groups(
+                df_clean=df_clean,
+                numeric_cols=numeric_cols,
+                categorical_cols=categorical_cols,
+                y=y,
+                groups=groups,
+                test_size=0.30,
+                n_pca=16,
+                random_state=seed,
+                split_mode=f"stratified_eps_{eps}",
+                stratified=True,
+            )
+            res = fit_and_eval_with_val_threshold(
+                prep.X_train_raw, prep.y_train, prep.groups_train,
+                prep.X_test_raw, prep.y_test,
+                rf_template=best_rf_template, is_group_split=True, random_state=seed,
+            )
+            d1 = _fast_1nn_distances(prep.X_train_scaled, prep.X_test_scaled)
+
+            pr_list.append(res["pr_auc"])
+            rl_list.append(res["raw_lift"])
+            nl_list.append(res["normalized_lift"])
+            mcc_list.append(res["mcc"])
+            f1_list.append(res["f1_val_tuned"])
+            f1t_list.append(res["f1_trivial_all_pos"])
+            pi_list.append(res["pi_test"])
+            med_d_list.append(float(np.median(d1)))
+            p05_d_list.append(float(np.percentile(d1, 5)))
+            n_tr_list.append(int(len(prep.y_train)))
+            n_te_list.append(int(len(prep.y_test)))
+            del prep, res, d1
+        gc.collect()
+
+        def _ms(vals: List[float]) -> Tuple[float, float]:
+            a = np.asarray(vals, dtype=np.float64)
+            return round(float(a.mean()), 4), round(float(a.std(ddof=1)) if len(a) > 1 else 0.0, 4)
+
+        pr_m, pr_s = _ms(pr_list)
+        rl_m, rl_s = _ms(rl_list)
+        nl_m, nl_s = _ms(nl_list)
+        mcc_m, mcc_s = _ms(mcc_list)
+        f1_m, f1_s = _ms(f1_list)
+        f1t_m, _ = _ms(f1t_list)
+        pi_m, pi_s = _ms(pi_list)
 
         rows.append(
             {
                 "System": system_name,
                 "eps": eps,
-                "Unique_Clusters": int(prep.n_unique_groups),
-                "Train_Rows": int(len(prep.y_train)),
-                "Test_Rows": int(len(prep.y_test)),
-                "Test_MitM_Pct": round(float((prep.y_test == 1).mean()), 4),
-                "RF_F1_Default05": res["rf_f1_default05"],
-                "RF_F1_ValTuned": res["rf_f1_val_tuned"],
-                "Val_Threshold": res["val_threshold"],
-                "RF_PR_AUC": res["pr_auc"],
-                "RF_ROC_AUC": res["roc_auc"],
-                "PR_AUC_Lift_Over_Chance": res["pr_auc_lift_over_chance"],
-                "median_d": round(float(np.median(d1)), 6),
-                "p05_d": round(float(np.percentile(d1, 5)), 6),
-                "pct_test_within_0_01": round(float((d1 <= 0.01).mean()), 6),
+                "n_seeds": len(seeds),
+                "n_exact_groups": n_exact_groups,
+                "n_eps_clusters": n_eps_clusters,
+                "n_train_mean": int(round(float(np.mean(n_tr_list)))),
+                "n_test_mean": int(round(float(np.mean(n_te_list)))),
+                "pi_test_mean": pi_m,
+                "pi_test_sd": pi_s,
+                "pr_auc_mean": pr_m,
+                "pr_auc_sd": pr_s,
+                "raw_lift_mean": rl_m,
+                "raw_lift_sd": rl_s,
+                "normalized_lift_mean": nl_m,
+                "normalized_lift_sd": nl_s,
+                "mcc_mean": mcc_m,
+                "mcc_sd": mcc_s,
+                "f1_val_tuned_mean": f1_m,
+                "f1_val_tuned_sd": f1_s,
+                "f1_trivial_all_pos_mean": f1t_m,
+                "median_d_mean": round(float(np.mean(med_d_list)), 6),
+                "p05_d_mean": round(float(np.mean(p05_d_list)), 6),
             }
         )
 
@@ -657,37 +756,48 @@ def run_epsilon_sweep(
 
 
 def plot_epsilon_sweep(df_sweep: pd.DataFrame, out_path: Path) -> None:
-    """Save 300-DPI plot of F1 (Val-Tuned) and PR-AUC vs. eps alongside chance baseline."""
+    """Save 300-DPI 5-seed stratified epsilon sweep plotting mean +/- SD of Normalized PR-AUC Lift & PR-AUC."""
     systems = list(dict.fromkeys(df_sweep["System"].tolist()))
     n_sys = len(systems)
     if n_sys == 0:
         return
-    fig, axes = plt.subplots(1, n_sys, figsize=(5.6 * n_sys, 4.4), sharey=True)
+    fig, axes = plt.subplots(1, n_sys, figsize=(5.8 * n_sys, 4.5), sharey=True)
     if n_sys == 1:
         axes = [axes]
 
     for ax, sys_name in zip(axes, systems):
         sub = df_sweep[df_sweep["System"] == sys_name].sort_values("eps")
         x = sub["eps"].values
-        ax.plot(x, sub["RF_F1_ValTuned"], marker="o", linewidth=2.2, color="#1f5a99", label="RF F1 (Val-Tuned)")
-        ax.plot(x, sub["RF_PR_AUC"], marker="s", linewidth=2.2, color="#c05621", label="RF PR-AUC")
-        ax.plot(
-            x, sub["Test_MitM_Pct"], linestyle="--", linewidth=1.6, color="#64748b",
-            label="Chance Baseline (Test Prevalence)",
-        )
+
+        nl_m = sub["normalized_lift_mean"].values
+        nl_s = sub["normalized_lift_sd"].values
+        pr_m = sub["pr_auc_mean"].values
+        pr_s = sub["pr_auc_sd"].values
+        pi_m = sub["pi_test_mean"].values
+
+        ax.plot(x, nl_m, marker="o", linewidth=2.3, color="#1f5a99", label="Normalized PR-AUC Lift (mean ± SD)")
+        ax.fill_between(x, nl_m - nl_s, nl_m + nl_s, color="#1f5a99", alpha=0.18)
+
+        ax.plot(x, pr_m, marker="s", linewidth=2.1, color="#c05621", label="PR-AUC (mean ± SD)")
+        ax.fill_between(x, pr_m - pr_s, pr_m + pr_s, color="#c05621", alpha=0.16)
+
+        ax.plot(x, pi_m, linestyle="--", linewidth=1.4, color="#64748b", label="Test Prevalence $\\pi$ (Chance)")
+        ax.axhline(0.0, linestyle=":", linewidth=1.1, color="#94a3b8")
+
         ax.set_xscale("log")
         ax.set_xticks(x)
         ax.set_xticklabels([str(v) for v in x], fontsize=8.5)
-        ax.set_ylim(0.0, 1.05)
-        ax.set_title(sys_name, fontsize=11, fontweight="bold")
+        ax.set_ylim(-0.08, 1.06)
+        title_lbl = "System B: CIC MitM (Smart-Home IoT LAN)" if sys_name == "System B" else sys_name
+        ax.set_title(title_lbl, fontsize=10.5, fontweight="bold")
         ax.set_xlabel("Clustering Radius $\\epsilon$ (Standardized Euclidean)", fontsize=9.5)
         ax.grid(True, linestyle="--", alpha=0.35)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
 
-    axes[0].set_ylabel("Score", fontsize=10)
+    axes[0].set_ylabel("Score (5-Seed Stratified Mean ± SD)", fontsize=10)
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", ncol=3, frameon=True, fontsize=9, bbox_to_anchor=(0.5, 1.03))
+    fig.legend(handles, labels, loc="upper center", ncol=3, frameon=True, fontsize=8.8, bbox_to_anchor=(0.5, 1.03))
     plt.tight_layout(rect=[0, 0, 1, 0.94])
     plt.savefig(out_path, dpi=300, bbox_inches="tight")
     plt.close(fig)
@@ -698,24 +808,24 @@ def plot_cross_dataset_audit(
     stateful_all: Dict[str, Any],
     out_path: Path,
 ) -> None:
-    """Save 300-DPI 2-panel Sprint 2 headline figure: PR-AUC Lift across S1-S5 & Stateless vs. Stateful recovery."""
-    fig, axes = plt.subplots(1, 2, figsize=(13.2, 4.9))
+    """Save 300-DPI 2-panel v5 headline figure: Normalized PR-AUC Lift across S1-S5 & Causal Stateful Recovery."""
+    fig, axes = plt.subplots(1, 2, figsize=(13.6, 5.0))
 
-    # Panel A: PR-AUC Lift Over Chance across Stages 1-5 for all evaluated datasets
+    # Panel A: Normalized PR-AUC Lift across Stages 1-5 (fixed n_train, stratified group splits)
     ax0 = axes[0]
     stage_order = [
         ("Stage 1", "S1\nNaive"),
         ("Stage 2", "S2\nStripped"),
-        ("Stage 3", "S3\nExactGrp"),
+        ("Stage 3b", "S3b\nExact(FixN)"),
         ("Stage 4", "S4\neps=0.01"),
         ("Stage 5", "S5\nAblated"),
     ]
     palette = {
-        "System A": ("#1f5a99", "o"),
-        "System B": ("#c05621", "s"),
-        "System C": ("#6b46c1", "^"),
-        "System D": ("#059669", "D"),
-        "System E": ("#b91c1c", "P"),
+        "System A": ("#1f5a99", "o", "System A (Edge-IIoTset)"),
+        "System B": ("#c05621", "s", "System B (Smart-Home IoT)"),
+        "System C": ("#6b46c1", "^", "System C (CICIoT2023)"),
+        "System D": ("#059669", "D", "System D (ToN-IoT)"),
+        "System E": ("#b91c1c", "P", "System E (6-Sess Lab)"),
     }
     systems_present = list(dict.fromkeys(df_audit_all["System"].tolist()))
     for sys_name in systems_present:
@@ -723,23 +833,26 @@ def plot_cross_dataset_audit(
         xs, ys = [], []
         for idx, (prefix, _) in enumerate(stage_order):
             match = sub[sub["Stage"].str.startswith(prefix)]
+            if len(match) == 0 and prefix == "Stage 3b":
+                match = sub[sub["Stage"].str.startswith("Stage 3:")]
             if len(match) > 0:
                 xs.append(idx)
-                ys.append(float(match.iloc[0]["PR_AUC_Lift_Over_Chance"]))
-        col, mk = palette.get(sys_name, ("#334155", "o"))
-        ax0.plot(xs, ys, marker=mk, linewidth=2.2, markersize=6.0, color=col, label=sys_name)
+                ys.append(float(match.iloc[0]["normalized_lift"]))
+        col, mk, lbl = palette.get(sys_name, ("#334155", "o", sys_name))
+        ax0.plot(xs, ys, marker=mk, linewidth=2.2, markersize=6.0, color=col, label=lbl)
 
-    ax0.axhline(0.0, linestyle="--", linewidth=1.2, color="#64748b", label="Chance (Lift = 0)")
+    ax0.axhline(0.0, linestyle="--", linewidth=1.2, color="#64748b", label="Chance (Norm. Lift = 0)")
     ax0.set_xticks(range(len(stage_order)))
-    ax0.set_xticklabels([lbl for _, lbl in stage_order], fontsize=9)
-    ax0.set_ylabel("PR-AUC Lift Over Chance", fontsize=10)
-    ax0.set_title("A. Stateless PR-AUC Lift Across Leakage Audit Stages", fontsize=10.5, fontweight="bold")
+    ax0.set_xticklabels([lbl for _, lbl in stage_order], fontsize=8.8)
+    ax0.set_ylim(-0.10, 1.08)
+    ax0.set_ylabel("Normalized PR-AUC Lift  $(AP - \\pi)/(1 - \\pi)$", fontsize=9.8)
+    ax0.set_title("A. Stateless Normalized Lift Across Fixed-$N$ Stratified Audit", fontsize=10.3, fontweight="bold")
     ax0.grid(True, linestyle="--", alpha=0.35)
     ax0.spines["top"].set_visible(False)
     ax0.spines["right"].set_visible(False)
-    ax0.legend(frameon=True, fontsize=8.5, loc="best")
+    ax0.legend(frameon=True, fontsize=8.2, loc="best")
 
-    # Panel B: Stage 4 Stateless vs. Stateful vs. Combined vs. Arpwatch Rule (PR-AUC Lift)
+    # Panel B: Stage 4 Causal Streaming Stateful Recovery vs. Real Learned Binding-Table Arpwatch
     ax1 = axes[1]
     sys_labels = []
     v_stateless, v_stateful, v_combined, v_rule = [], [], [], []
@@ -751,27 +864,28 @@ def plot_cross_dataset_audit(
         sl = blk.get("stateless_only", {})
         sf = blk.get("stateful_only", {})
         cb = blk.get("stateless_plus_stateful", {})
-        rl = blk.get("arpwatch_rule_baseline", {})
-        if "pr_auc_lift_over_chance" not in sl:
+        rl = blk.get("real_arpwatch_baseline", {})
+        if sl.get("normalized_lift") is None:
             continue
         sys_labels.append(sys_name)
-        v_stateless.append(float(sl.get("pr_auc_lift_over_chance", 0.0)))
-        v_stateful.append(float(sf.get("pr_auc_lift_over_chance", 0.0)) if isinstance(sf, dict) and "pr_auc_lift_over_chance" in sf else np.nan)
-        v_combined.append(float(cb.get("pr_auc_lift_over_chance", 0.0)) if isinstance(cb, dict) and "pr_auc_lift_over_chance" in cb else np.nan)
-        v_rule.append(float(rl.get("pr_auc_lift_over_chance", 0.0)) if isinstance(rl, dict) and "pr_auc_lift_over_chance" in rl else np.nan)
+        v_stateless.append(float(sl["normalized_lift"]))
+        v_stateful.append(float(sf["normalized_lift"]) if isinstance(sf, dict) and sf.get("normalized_lift") is not None else np.nan)
+        v_combined.append(float(cb["normalized_lift"]) if isinstance(cb, dict) and cb.get("normalized_lift") is not None else np.nan)
+        v_rule.append(float(rl["normalized_lift"]) if isinstance(rl, dict) and rl.get("normalized_lift") is not None else np.nan)
 
     if sys_labels:
         x = np.arange(len(sys_labels))
         w = 0.19
         ax1.bar(x - 1.5 * w, v_stateless, width=w, color="#94a3b8", label="Stateless-Only RF")
         ax1.bar(x - 0.5 * w, np.nan_to_num(v_stateful, nan=0.0), width=w, color="#3b82f6", label="Stateful-Only RF")
-        ax1.bar(x + 0.5 * w, np.nan_to_num(v_combined, nan=0.0), width=w, color="#059669", label="Stateless + Stateful RF")
-        ax1.bar(x + 1.5 * w, np.nan_to_num(v_rule, nan=0.0), width=w, color="#d97706", label="Arpwatch/DAI Rule")
+        ax1.bar(x + 0.5 * w, np.nan_to_num(v_combined, nan=0.0), width=w, color="#059669", label="Combined RF")
+        ax1.bar(x + 1.5 * w, np.nan_to_num(v_rule, nan=0.0), width=w, color="#d97706", label="Real Arpwatch")
         ax1.set_xticks(x)
         ax1.set_xticklabels(sys_labels, fontsize=9.5)
+        ax1.set_ylim(-0.10, 1.08)
         ax1.axhline(0.0, linestyle="--", linewidth=1.2, color="#64748b")
-        ax1.set_ylabel("Stage 4 PR-AUC Lift Over Chance", fontsize=10)
-        ax1.set_title("B. Stage 4 Recovery via Stateful Layer-2 / Host Features", fontsize=10.5, fontweight="bold")
+        ax1.set_ylabel("Stage 4 Normalized PR-AUC Lift", fontsize=9.8)
+        ax1.set_title("B. Stage 4 Recovery: Causal Stateful Features vs. Real Arpwatch", fontsize=10.3, fontweight="bold")
         ax1.grid(axis="y", linestyle="--", alpha=0.35)
         ax1.spines["top"].set_visible(False)
         ax1.spines["right"].set_visible(False)
@@ -790,7 +904,7 @@ def run_time_split_reconciliation(
     best_rf_template: RandomForestClassifier,
     random_state: int = 42,
 ) -> Dict[str, Any]:
-    """Compute median_d, % test flows within d<=0.01, and prevalence for System B time split."""
+    """Compute median_d, % test flows within d<=0.01, and v5 metrics for System B chronological 70/30 split."""
     timestamps = meta.get("timestamps")
     if timestamps is None:
         return {"error": "No timestamp column available for time-ordered split"}
@@ -816,10 +930,6 @@ def run_time_split_reconciliation(
         "system": meta["system"],
         "timestamp_col_used_for_split_only": meta.get("timestamp_col"),
         "time_ordered_70_30_split": {
-            "train_rows": int(len(prep_time.y_train)),
-            "test_rows": int(len(prep_time.y_test)),
-            "train_mitm_pct": round(float((prep_time.y_train == 1).mean()), 4),
-            "test_mitm_pct": round(float((prep_time.y_test == 1).mean()), 4),
             "median_d": round(float(np.median(d_time)), 6),
             "p05_d": round(float(np.percentile(d_time, 5)), 6),
             "min_d": round(float(np.min(d_time)), 6),
@@ -830,10 +940,6 @@ def run_time_split_reconciliation(
             **res_time,
         },
         "stage4_eps_0_01_comparison": {
-            "train_rows": int(len(data_stage4.y_train)),
-            "test_rows": int(len(data_stage4.y_test)),
-            "train_mitm_pct": round(float((data_stage4.y_train == 1).mean()), 4),
-            "test_mitm_pct": round(float((data_stage4.y_test == 1).mean()), 4),
             "median_d": round(float(np.median(d_s4)), 6),
             "p05_d": round(float(np.percentile(d_s4, 5)), 6),
             "pct_test_within_0_01": round(float((d_s4 <= 0.01).mean() * 100.0), 3),
@@ -849,32 +955,36 @@ def run_multiseed_and_temporal_splits(
     best_rf_template: RandomForestClassifier,
     seeds: Tuple[int, ...] = (42, 101, 202, 303, 404),
 ) -> Dict[str, Any]:
-    """Run 5 GroupShuffleSplit seeds and (on System B) chronological 70/30 split."""
+    """Run 5 Stratified GroupSplit seeds and (on System B) chronological 70/30 split with v5 metrics."""
     per_seed = []
-    f1s = []
-    pr_aucs = []
+    f1s, pr_aucs, norm_lifts, mccs = [], [], [], []
 
     for seed in seeds:
         prep = group_aware_split_and_transform(
-            X_df, y, test_size=0.30, n_pca=16, random_state=seed, dedup_mode="exact"
+            X_df, y, test_size=0.30, n_pca=16, random_state=seed, dedup_mode="exact", stratified=True
         )
-        clf = clone(best_rf_template)
-        clf.set_params(random_state=seed)
-        clf.fit(prep.X_train_raw, prep.y_train)
-        preds = clf.predict(prep.X_test_raw)
-        probs = clf.predict_proba(prep.X_test_raw)[:, 1]
-        f1_v = float(f1_score(prep.y_test, preds, zero_division=0))
-        pr_v = float(average_precision_score(prep.y_test, probs))
-        f1s.append(f1_v)
-        pr_aucs.append(pr_v)
+        res = fit_and_eval_with_val_threshold(
+            prep.X_train_raw, prep.y_train, prep.groups_train,
+            prep.X_test_raw, prep.y_test,
+            rf_template=best_rf_template, is_group_split=True, random_state=seed,
+        )
+        f1s.append(res["f1_val_tuned"])
+        pr_aucs.append(res["pr_auc"])
+        norm_lifts.append(res["normalized_lift"])
+        mccs.append(res["mcc"])
         per_seed.append(
             {
                 "seed": int(seed),
-                "train_rows": int(len(prep.y_train)),
-                "test_rows": int(len(prep.y_test)),
-                "test_mitm_rate": round(float(prep.y_test.mean()), 4),
-                "rf_f1": round(f1_v, 4),
-                "rf_pr_auc": round(pr_v, 4),
+                "n_train": res["n_train"],
+                "n_test": res["n_test"],
+                "pi_train": res["pi_train"],
+                "pi_test": res["pi_test"],
+                "f1_val_tuned": res["f1_val_tuned"],
+                "f1_trivial_all_pos": res["f1_trivial_all_pos"],
+                "pr_auc": res["pr_auc"],
+                "raw_lift": res["raw_lift"],
+                "normalized_lift": res["normalized_lift"],
+                "mcc": res["mcc"],
             }
         )
 
@@ -886,14 +996,16 @@ def run_multiseed_and_temporal_splits(
             lo, hi = mean, mean
         else:
             lo, hi = stats.t.interval(0.95, len(arr) - 1, loc=mean, scale=stats.sem(arr))
-            lo, hi = max(0.0, float(lo)), min(1.0, float(hi))
+            lo, hi = max(-1.0, float(lo)), min(1.0, float(hi))
         return {"mean": round(mean, 4), "std": round(std, 4), "ci_95": [round(lo, 4), round(hi, 4)]}
 
     result: Dict[str, Any] = {
         "seeds": list(seeds),
         "per_seed": per_seed,
-        "f1_summary": _mean_ci(f1s),
+        "f1_val_tuned_summary": _mean_ci(f1s),
         "pr_auc_summary": _mean_ci(pr_aucs),
+        "normalized_lift_summary": _mean_ci(norm_lifts),
+        "mcc_summary": _mean_ci(mccs),
     }
 
     timestamps = meta.get("timestamps")
@@ -901,23 +1013,14 @@ def run_multiseed_and_temporal_splits(
         prep_time = time_ordered_split_and_transform(
             X_df, y, timestamps=timestamps, test_size=0.30, n_pca=16, random_state=42
         )
-        clf_t = clone(best_rf_template)
-        clf_t.fit(prep_time.X_train_raw, prep_time.y_train)
-        preds_t = clf_t.predict(prep_time.X_test_raw)
-        probs_t = clf_t.predict_proba(prep_time.X_test_raw)[:, 1]
-        scores_t = _score_predictions(prep_time.y_test, preds_t, probs_t)
+        res_t = fit_and_eval_with_val_threshold(
+            prep_time.X_train_raw, prep_time.y_train, prep_time.groups_train,
+            prep_time.X_test_raw, prep_time.y_test,
+            rf_template=best_rf_template, is_group_split=False, random_state=42,
+        )
         result["time_ordered_70_30_split"] = {
             "timestamp_col_used_for_split_only": meta.get("timestamp_col"),
-            "train_rows": int(len(prep_time.y_train)),
-            "test_rows": int(len(prep_time.y_test)),
-            "train_mitm_rate": round(float(prep_time.y_train.mean()), 4),
-            "test_mitm_rate": round(float(prep_time.y_test.mean()), 4),
-            "rf_accuracy": round(scores_t["Accuracy"], 4),
-            "rf_precision": round(scores_t["Precision"], 4),
-            "rf_recall": round(scores_t["Recall"], 4),
-            "rf_f1": round(scores_t["F1"], 4),
-            "rf_pr_auc": round(scores_t["PR_AUC"], 4),
-            "rf_roc_auc": round(scores_t["ROC_AUC"], 4),
+            **res_t,
         }
 
     return result
@@ -929,21 +1032,23 @@ def run_baselines_and_ablation(
     system_name: str,
     random_state: int = 42,
 ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
-    """Run null baselines, fast supervised baselines (Nystroem+LinearSVC), and ablations."""
+    """Run null baselines, fast supervised baselines (Nystroem+LinearSVC), and ablations with v5 metrics."""
     rows: List[Dict[str, Any]] = []
 
     train_mitm = int((data.y_train == 1).sum())
     train_benign = int((data.y_train == 0).sum())
     test_mitm = int((data.y_test == 1).sum())
     test_benign = int((data.y_test == 0).sum())
-    train_mitm_pct = round(float(data.y_train.mean()), 4)
-    test_mitm_pct = round(float(data.y_test.mean()), 4)
+    pi_train = round(float(data.y_train.mean()), 4)
+    pi_test = round(float(data.y_test.mean()), 4)
     maj_label = "MitM (1)" if train_mitm > train_benign else "Normal (0)"
 
     def _base_meta() -> Dict[str, Any]:
         return {
-            "Train_MitM_Pct": train_mitm_pct,
-            "Test_MitM_Pct": test_mitm_pct,
+            "n_train": int(len(data.y_train)),
+            "n_test": int(len(data.y_test)),
+            "pi_train": pi_train,
+            "pi_test": pi_test,
             "Train_Class_Counts": f"MitM={train_mitm}, Benign={train_benign}",
             "Test_Class_Counts": f"MitM={test_mitm}, Benign={test_benign}",
         }
@@ -959,33 +1064,26 @@ def run_baselines_and_ablation(
             "Category": "Proposed",
             "Method": "Dual-Branch RF (Raw Features) [Ours]",
             **_score_predictions(data.y_test, rf_preds, rf_probs),
-            "P@1": np.nan,
-            "P@3": np.nan,
-            "MRR": np.nan,
+            "P@1": np.nan, "P@3": np.nan, "MRR": np.nan,
             "Inf_ms_per_sample": round(rf_inf_ms, 4),
             **_base_meta(),
             "Notes": "Unified GroupKFold-tuned RF (matches Stage 3 audit identically)",
         }
     )
 
-    # 2. Proposed Dual-Branch: PCA(16) + k-NN (k=3)
-    ret_pca, _, _, _ = evaluate_retrieval(
+    # 2. Proposed Dual-Branch: PCA(16) + k-NN (k=3) — reuse exact FAISS indices directly
+    ret_pca, _, _, idx_pca = evaluate_retrieval(
         data.X_train_pca, data.y_train, data.X_test_pca, data.y_test, k_list=(1, 3)
     )
-    knn_pca = KNeighborsClassifier(n_neighbors=3, algorithm="brute", n_jobs=-1).fit(data.X_train_pca, data.y_train)
+    knn_pca_probs = data.y_train[idx_pca[:, :3]].mean(axis=1)
+    knn_pca_preds = (knn_pca_probs >= 0.5).astype(int)
     rows.append(
         {
             "System": system_name,
             "Category": "Proposed",
             "Method": "Dual-Branch PCA(16) + k-NN (k=3) [Ours]",
-            **_score_predictions(
-                data.y_test,
-                knn_pca.predict(data.X_test_pca),
-                knn_pca.predict_proba(data.X_test_pca)[:, 1],
-            ),
-            "P@1": ret_pca["Precision@1"],
-            "P@3": ret_pca["Precision@3"],
-            "MRR": ret_pca["MRR"],
+            **_score_predictions(data.y_test, knn_pca_preds, knn_pca_probs),
+            "P@1": ret_pca["Precision@1"], "P@3": ret_pca["Precision@3"], "MRR": ret_pca["MRR"],
             "Inf_ms_per_sample": np.nan,
             **_base_meta(),
             "Notes": f"MitM_P@1={ret_pca['MitM_Precision@1']:.4f}",
@@ -1000,64 +1098,48 @@ def run_baselines_and_ablation(
             "Category": "Ablation",
             "Method": "Coupled PCA(16) + RF (No Decoupling)",
             **_score_predictions(
-                data.y_test,
-                rf_pca.predict(data.X_test_pca),
-                rf_pca.predict_proba(data.X_test_pca)[:, 1],
+                data.y_test, rf_pca.predict(data.X_test_pca), rf_pca.predict_proba(data.X_test_pca)[:, 1]
             ),
-            "P@1": np.nan,
-            "P@3": np.nan,
-            "MRR": np.nan,
+            "P@1": np.nan, "P@3": np.nan, "MRR": np.nan,
             "Inf_ms_per_sample": np.nan,
             **_base_meta(),
             "Notes": "",
         }
     )
 
-    # 4. Ablation: Raw Scaled Euclidean k-NN (No PCA)
-    ret_raw, _, _, _ = evaluate_retrieval(
+    # 4. Ablation: Raw Scaled Euclidean k-NN — reuse exact FAISS indices directly
+    ret_raw, _, _, idx_raw = evaluate_retrieval(
         data.X_train_scaled, data.y_train, data.X_test_scaled, data.y_test, k_list=(1, 3)
     )
-    knn_raw = KNeighborsClassifier(n_neighbors=3, algorithm="brute", n_jobs=-1).fit(data.X_train_scaled, data.y_train)
+    knn_raw_probs = data.y_train[idx_raw[:, :3]].mean(axis=1)
+    knn_raw_preds = (knn_raw_probs >= 0.5).astype(int)
     rows.append(
         {
             "System": system_name,
             "Category": "Ablation",
             "Method": "Raw Scaled Euclidean k-NN (No PCA)",
-            **_score_predictions(
-                data.y_test,
-                knn_raw.predict(data.X_test_scaled),
-                knn_raw.predict_proba(data.X_test_scaled)[:, 1],
-            ),
-            "P@1": ret_raw["Precision@1"],
-            "P@3": ret_raw["Precision@3"],
-            "MRR": ret_raw["MRR"],
+            **_score_predictions(data.y_test, knn_raw_preds, knn_raw_probs),
+            "P@1": ret_raw["Precision@1"], "P@3": ret_raw["Precision@3"], "MRR": ret_raw["MRR"],
             "Inf_ms_per_sample": np.nan,
             **_base_meta(),
             "Notes": f"MitM_P@1={ret_raw['MitM_Precision@1']:.4f}",
         }
     )
 
-    # 5. Ablation: Autoencoder(16) + k-NN
-    ae = SklearnAutoencoder(
-        latent_dim=min(16, data.X_train_scaled.shape[1]), random_state=random_state
-    )
+    # 5. Ablation: Autoencoder(16) + k-NN — reuse exact FAISS indices directly
+    ae = SklearnAutoencoder(latent_dim=min(16, data.X_train_scaled.shape[1]), random_state=random_state)
     X_tr_ae = ae.fit_transform(data.X_train_scaled)
     X_te_ae = ae.transform(data.X_test_scaled)
-    ret_ae, _, _, _ = evaluate_retrieval(X_tr_ae, data.y_train, X_te_ae, data.y_test, k_list=(1, 3))
-    knn_ae = KNeighborsClassifier(n_neighbors=3, algorithm="brute", n_jobs=-1).fit(X_tr_ae, data.y_train)
+    ret_ae, _, _, idx_ae = evaluate_retrieval(X_tr_ae, data.y_train, X_te_ae, data.y_test, k_list=(1, 3))
+    knn_ae_probs = data.y_train[idx_ae[:, :3]].mean(axis=1)
+    knn_ae_preds = (knn_ae_probs >= 0.5).astype(int)
     rows.append(
         {
             "System": system_name,
             "Category": "Ablation",
             "Method": "Autoencoder(16) + k-NN (k=3)",
-            **_score_predictions(
-                data.y_test,
-                knn_ae.predict(X_te_ae),
-                knn_ae.predict_proba(X_te_ae)[:, 1],
-            ),
-            "P@1": ret_ae["Precision@1"],
-            "P@3": ret_ae["Precision@3"],
-            "MRR": ret_ae["MRR"],
+            **_score_predictions(data.y_test, knn_ae_preds, knn_ae_probs),
+            "P@1": ret_ae["Precision@1"], "P@3": ret_ae["Precision@3"], "MRR": ret_ae["MRR"],
             "Inf_ms_per_sample": np.nan,
             **_base_meta(),
             "Notes": f"MitM_P@1={ret_ae['MitM_Precision@1']:.4f}",
@@ -1072,29 +1154,21 @@ def run_baselines_and_ablation(
             "Category": "Null Baseline",
             "Method": "Majority Class (Dummy)",
             **_score_predictions(
-                data.y_test,
-                dummy.predict(data.X_test_raw),
-                dummy.predict_proba(data.X_test_raw)[:, 1],
+                data.y_test, dummy.predict(data.X_test_raw), dummy.predict_proba(data.X_test_raw)[:, 1]
             ),
-            "P@1": np.nan,
-            "P@3": np.nan,
-            "MRR": np.nan,
+            "P@1": np.nan, "P@3": np.nan, "MRR": np.nan,
             "Inf_ms_per_sample": np.nan,
             **_base_meta(),
-            "Notes": f"Predicts {maj_label} because train MitM={train_mitm} vs Benign={train_benign}",
+            "Notes": f"Predicts {maj_label} (train MitM={train_mitm} vs Benign={train_benign})",
         }
     )
 
-    stump = DecisionTreeClassifier(
-        max_depth=1, class_weight="balanced", random_state=random_state
-    ).fit(data.X_train_raw, data.y_train)
+    stump = DecisionTreeClassifier(max_depth=1, class_weight="balanced", random_state=random_state).fit(
+        data.X_train_raw, data.y_train
+    )
     split_feat_idx = int(stump.tree_.feature[0])
     split_thresh = float(stump.tree_.threshold[0])
-    split_feat_name = (
-        data.feature_names[split_feat_idx]
-        if 0 <= split_feat_idx < len(data.feature_names)
-        else "none"
-    )
+    split_feat_name = data.feature_names[split_feat_idx] if 0 <= split_feat_idx < len(data.feature_names) else "none"
     stump_info = {
         "feature": split_feat_name,
         "threshold": round(split_thresh, 6),
@@ -1106,39 +1180,28 @@ def run_baselines_and_ablation(
             "Category": "Null Baseline",
             "Method": "Decision Stump (max_depth=1)",
             **_score_predictions(
-                data.y_test,
-                stump.predict(data.X_test_raw),
-                stump.predict_proba(data.X_test_raw)[:, 1],
+                data.y_test, stump.predict(data.X_test_raw), stump.predict_proba(data.X_test_raw)[:, 1]
             ),
-            "P@1": np.nan,
-            "P@3": np.nan,
-            "MRR": np.nan,
+            "P@1": np.nan, "P@3": np.nan, "MRR": np.nan,
             "Inf_ms_per_sample": np.nan,
             **_base_meta(),
             "Notes": f"Split: {stump_info['rule']}",
         }
     )
 
-    # 7. Fast Supervised Baselines (Nystroem + LinearSVC instead of O(N^2) exact RBF SVC)
+    # 7. Fast Supervised Baselines
     n_nys = min(300, data.X_train_scaled.shape[0])
     baselines = {
-        "Logistic Regression": LogisticRegression(
-            max_iter=1000, class_weight="balanced", random_state=random_state
-        ),
+        "Logistic Regression": LogisticRegression(max_iter=1000, class_weight="balanced", random_state=random_state),
         "SVM (Nystroem-RBF + LinearSVC)": make_pipeline(
             Nystroem(kernel="rbf", n_components=n_nys, random_state=random_state),
             LinearSVC(class_weight="balanced", dual="auto", max_iter=2000, random_state=random_state),
         ),
         "Gradient Boosting": GradientBoostingClassifier(random_state=random_state),
         "MLP (Neural Net)": MLPClassifier(
-            hidden_layer_sizes=(64, 32),
-            max_iter=400,
-            early_stopping=True,
-            random_state=random_state,
+            hidden_layer_sizes=(64, 32), max_iter=400, early_stopping=True, random_state=random_state
         ),
-        "Decision Tree": DecisionTreeClassifier(
-            max_depth=10, class_weight="balanced", random_state=random_state
-        ),
+        "Decision Tree": DecisionTreeClassifier(max_depth=10, class_weight="balanced", random_state=random_state),
         "Naive Bayes": GaussianNB(),
     }
 
@@ -1152,9 +1215,7 @@ def run_baselines_and_ablation(
                 "Category": "Baseline",
                 "Method": name,
                 **_score_predictions(data.y_test, preds, scores),
-                "P@1": np.nan,
-                "P@3": np.nan,
-                "MRR": np.nan,
+                "P@1": np.nan, "P@3": np.nan, "MRR": np.nan,
                 "Inf_ms_per_sample": np.nan,
                 **_base_meta(),
                 "Notes": "",
@@ -1171,20 +1232,15 @@ def _build_cluster_pr_bins(
     n_clusters: int,
     max_bins: int = 256,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Precompute (n_clusters, K) positive & negative counts ordered by descending score for exact vectorized AP."""
+    """Precompute (n_clusters, K) positive & negative counts ordered descending for vectorized AP."""
     uniq = np.unique(scores)
     if len(uniq) <= max_bins:
-        # Exact bin per unique score level (descending)
-        edges = uniq[::-1]
-        # Map each sample to its exact descending rank bin
         idx_asc = np.searchsorted(uniq, scores)
         bin_ids = (len(uniq) - 1) - idx_asc
         k_bins = len(uniq)
     else:
-        # 256 quantile bins ordered descending
         qs = np.linspace(0.0, 100.0, max_bins + 1)
         thresholds = np.unique(np.percentile(scores, qs))
-        # Assign ascending bin then reverse so bin 0 = highest scores
         bin_asc = np.clip(np.searchsorted(thresholds[1:], scores, side="right"), 0, len(thresholds) - 2)
         k_bins = len(thresholds) - 1
         bin_ids = (k_bins - 1) - bin_asc
@@ -1197,34 +1253,7 @@ def _build_cluster_pr_bins(
     return pos_mat, neg_mat
 
 
-def _arpwatch_rule_scores(sf_test_df: pd.DataFrame, sf_info: Dict[str, Any]) -> Tuple[np.ndarray, np.ndarray]:
-    """Return (binary_preds, continuous_anomaly_score) for the Arpwatch/DAI rule baseline."""
-    if sf_info["has_mac_ip"]:
-        u_mac = sf_test_df["sf_unique_macs_per_src_ip"].values
-        churn = sf_test_df["sf_mac_ip_binding_churn"].values
-        u_ip = sf_test_df["sf_unique_ips_per_src_mac"].values
-        preds = ((u_mac > 1.0) | (churn > 0.0) | (u_ip > 1.0)).astype(int)
-        score = (np.maximum(0.0, u_mac - 1.0) + churn + np.maximum(0.0, u_ip - 1.0)).astype(np.float64)
-        return preds, score
-    if sf_info["has_arp"]:
-        grat = sf_test_df["sf_gratuitous_arp_rate_win"].values
-        rep_ratio = sf_test_df["sf_arp_reply_ratio_win"].values
-        burst = sf_test_df["sf_arp_packet_burst_win"].values
-        preds = ((grat > 0.0) | ((rep_ratio > 0.5) & (burst > 1.0))).astype(int)
-        score = (grat + rep_ratio * np.log1p(burst)).astype(np.float64)
-        return preds, score
-    if sf_info["has_ip"]:
-        fanout = sf_test_df["sf_host_unique_dst_fanout_win"].values
-        burst = sf_test_df["sf_host_flow_burst_win"].values
-        thresh = float(np.percentile(fanout, 80)) if len(fanout) else 1.0
-        preds = (fanout > max(thresh, 2.0)).astype(int)
-        score = (fanout + 0.01 * burst).astype(np.float64)
-        return preds, score
-    n = len(sf_test_df)
-    return np.zeros(n, dtype=int), np.zeros(n, dtype=np.float64)
-
-
-def run_stage4_5seed_cluster_bootstrap_v4(
+def run_stage4_5seed_cluster_bootstrap_v5(
     X_df: pd.DataFrame,
     y: np.ndarray,
     meta: Dict[str, Any],
@@ -1232,31 +1261,32 @@ def run_stage4_5seed_cluster_bootstrap_v4(
     best_rf_template: RandomForestClassifier,
     seeds: Tuple[int, ...] = (42, 101, 202, 303, 404),
     n_bootstrap: int = 5000,
+    precomputed_sf_full: Optional[Tuple[pd.DataFrame, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """Task 4 (v4): 5-seed strict Stage 4 cluster bootstrap (B=5000) for BOTH PR-AUC & Val-Tuned F1.
+    """v5 5-seed strict Stage 4 Stratified Cluster Bootstrap (B=5000) using CAUSAL streaming features & Real Arpwatch.
 
-    Evaluates:
-      (a) Stateless + Stateful RF vs. Stateless-Only RF
-      (b) Stateless + Stateful RF vs. Arpwatch/DAI Rule Baseline
-      (c) Best RF vs. Coupled PCA+RF, Decision Tree, Gradient Boosting, MLP,
-          Nystroem+LinearSVC, Logistic Regression, and Depth-1 Stump.
-    Reports mean delta, 95% CI, Cohen's d effect size across seeds, and Holm-adjusted p-values.
+    Compares Combined RF, Stateful-Only RF, Stateless-Only RF, Real Arpwatch, and all ML baselines
+    on PR-AUC, Normalized Lift, MCC, and Val-Tuned F1 with 95% CIs and Holm-Bonferroni p-values.
     """
     sys_name = meta["system"]
     raw_df = meta.get("raw_unstripped_df")
     timestamps = meta.get("timestamps")
+    session_ids = meta.get("session_ids")
     df_clean, numeric_cols, categorical_cols = clean_and_coerce_features(X_df)
 
-    # Probe whether stateful features exist for this dataset
+    # Precompute CAUSAL streaming stateful features ONCE on the full time-ordered stream BEFORE splitting!
+    sf_full_df: Optional[pd.DataFrame] = None
     has_stateful = False
-    if raw_df is not None:
-        _, probe_info = compute_stateful_features_within_split(
-            raw_df.iloc[: min(64, len(raw_df))].reset_index(drop=True),
-            timestamps[: min(64, len(raw_df))] if timestamps is not None else None,
+    if precomputed_sf_full is not None:
+        sf_full_df, sf_info = precomputed_sf_full
+        has_stateful = len(sf_info.get("features", [])) > 0
+    elif raw_df is not None:
+        sf_full_df, sf_info = compute_causal_stateful_features_stream(
+            raw_df, timestamps, window_sec=60.0, session_ids=session_ids
         )
-        has_stateful = len(probe_info["features"]) > 0
+        has_stateful = len(sf_info.get("features", [])) > 0
 
-    best_model_name = "Stateless + Stateful RF" if has_stateful else "Stateless-Only RF"
+    best_model_name = "Combined RF" if has_stateful else "Stateless-Only RF"
     competitor_names = [
         "Coupled PCA(16) + RF",
         "Decision Tree",
@@ -1266,9 +1296,10 @@ def run_stage4_5seed_cluster_bootstrap_v4(
         "Logistic Regression",
         "Depth-1 Decision Stump",
     ]
-    all_models = [best_model_name] + competitor_names
     if has_stateful:
-        all_models = [best_model_name, "Stateless-Only RF", "Arpwatch/DAI Rule Baseline"] + competitor_names
+        all_models = ["Combined RF", "Stateful-Only RF", "Stateless-Only RF", "Real Arpwatch"] + competitor_names
+    else:
+        all_models = ["Stateless-Only RF"] + competitor_names
 
     seed_records: List[Dict[str, Any]] = []
     per_seed_summary: List[Dict[str, Any]] = []
@@ -1284,33 +1315,16 @@ def run_stage4_5seed_cluster_bootstrap_v4(
             test_size=0.30,
             n_pca=16,
             random_state=seed,
-            split_mode="stage4_true_distance_eps_0.01",
+            split_mode="stage4_stratified_eps_0.01",
+            stratified=True,
         )
 
-        # Compute leak-free stateful features independently on this seed's train & test splits
-        X_comb_tr = prep.X_train_raw
-        X_comb_te = prep.X_test_raw
-        sf_te_df = None
-        sf_info_s = None
-        if has_stateful and raw_df is not None:
-            ts_tr = timestamps[prep.train_idx] if timestamps is not None else None
-            ts_te = timestamps[prep.test_idx] if timestamps is not None else None
-            sf_tr_df, sf_info_s = compute_stateful_features_within_split(
-                raw_df.iloc[prep.train_idx].reset_index(drop=True), ts_tr
-            )
-            sf_te_df, _ = compute_stateful_features_within_split(
-                raw_df.iloc[prep.test_idx].reset_index(drop=True), ts_te
-            )
-            X_comb_tr = np.hstack([prep.X_train_raw, sf_tr_df.values.astype(np.float32)])
-            X_comb_te = np.hstack([prep.X_test_raw, sf_te_df.values.astype(np.float32)])
-
-        # Shared internal group-matched validation split inside train for fair Val-Tuned F1 across ALL models
         val_tr, val_va = _internal_val_split(
             prep.X_train_raw, prep.y_train, prep.groups_train, is_group_split=True, random_state=seed
         )
         y_val = prep.y_train[val_va]
 
-        def _fit_val_tuned(est: Any, X_tr_m: np.ndarray, X_te_m: np.ndarray) -> Tuple[np.ndarray, np.ndarray, float]:
+        def _fit_val_tuned(est: Any, X_tr_m: np.ndarray, X_te_m: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
             m_val = clone(est)
             m_val.fit(X_tr_m[val_tr], prep.y_train[val_tr])
             vs = _get_continuous_scores(m_val, X_tr_m[val_va])
@@ -1321,7 +1335,7 @@ def run_stage4_5seed_cluster_bootstrap_v4(
             m_full.fit(X_tr_m, prep.y_train)
             ts_scores = _get_continuous_scores(m_full, X_te_m)
             preds_vt = (ts_scores >= thr).astype(int)
-            return preds_vt, ts_scores, thr
+            return preds_vt, ts_scores
 
         model_preds_vt: Dict[str, np.ndarray] = {}
         model_scores: Dict[str, np.ndarray] = {}
@@ -1329,22 +1343,37 @@ def run_stage4_5seed_cluster_bootstrap_v4(
         rf_base = clone(best_rf_template)
         rf_base.set_params(random_state=seed)
 
-        # Stateless-Only RF
-        p_sl, s_sl, _ = _fit_val_tuned(rf_base, prep.X_train_raw, prep.X_test_raw)
+        p_sl, s_sl = _fit_val_tuned(rf_base, prep.X_train_raw, prep.X_test_raw)
         model_preds_vt["Stateless-Only RF"] = p_sl
         model_scores["Stateless-Only RF"] = s_sl
 
-        # Stateless + Stateful RF & Arpwatch Rule (when stateful columns exist)
-        if has_stateful and sf_te_df is not None and sf_info_s is not None:
-            p_cb, s_cb, _ = _fit_val_tuned(rf_base, X_comb_tr, X_comb_te)
-            model_preds_vt["Stateless + Stateful RF"] = p_cb
-            model_scores["Stateless + Stateful RF"] = s_cb
+        if has_stateful and sf_full_df is not None and raw_df is not None:
+            sf_tr_df = sf_full_df.iloc[prep.train_idx].reset_index(drop=True)
+            sf_te_df = sf_full_df.iloc[prep.test_idx].reset_index(drop=True)
+            X_sf_tr = sf_tr_df.values.astype(np.float32)
+            X_sf_te = sf_te_df.values.astype(np.float32)
+            X_cb_tr = np.hstack([prep.X_train_raw, X_sf_tr])
+            X_cb_te = np.hstack([prep.X_test_raw, X_sf_te])
 
-            p_rl, s_rl = _arpwatch_rule_scores(sf_te_df, sf_info_s)
-            model_preds_vt["Arpwatch/DAI Rule Baseline"] = p_rl
-            model_scores["Arpwatch/DAI Rule Baseline"] = s_rl
+            p_sf, s_sf = _fit_val_tuned(rf_base, X_sf_tr, X_sf_te)
+            model_preds_vt["Stateful-Only RF"] = p_sf
+            model_scores["Stateful-Only RF"] = s_sf
 
-        # Supervised competitors (each evaluated with its own leak-free validation-tuned threshold!)
+            p_cb, s_cb = _fit_val_tuned(rf_base, X_cb_tr, X_cb_te)
+            model_preds_vt["Combined RF"] = p_cb
+            model_scores["Combined RF"] = s_cb
+
+            # Real Learned Binding-Table Arpwatch (bindings learned on train, threshold tuned strictly on val)
+            raw_tr_sub = raw_df.iloc[prep.train_idx].reset_index(drop=True)
+            raw_te_sub = raw_df.iloc[prep.test_idx].reset_index(drop=True)
+            arp = RealArpwatchBaseline(window_sec=60.0)
+            arp.fit_bindings(raw_tr_sub.iloc[val_tr], prep.y_train[val_tr], sf_tr_df.iloc[val_tr])
+            arp.tune_threshold(raw_tr_sub.iloc[val_va], sf_tr_df.iloc[val_va], y_val)
+            arp.fit_bindings(raw_tr_sub, prep.y_train, sf_tr_df)
+            _, s_arp, p_arp = arp.evaluate(raw_te_sub, sf_te_df, prep.y_test)
+            model_preds_vt["Real Arpwatch"] = p_arp
+            model_scores["Real Arpwatch"] = s_arp
+
         n_nys = min(300, prep.X_train_scaled.shape[0])
         comp_specs = [
             ("Coupled PCA(16) + RF", rf_base, prep.X_train_pca, prep.X_test_pca),
@@ -1364,19 +1393,18 @@ def run_stage4_5seed_cluster_bootstrap_v4(
             ("Depth-1 Decision Stump", DecisionTreeClassifier(max_depth=1, class_weight="balanced", random_state=seed), prep.X_train_raw, prep.X_test_raw),
         ]
         for cname, est, X_tr_c, X_te_c in comp_specs:
-            pc, sc, _ = _fit_val_tuned(est, X_tr_c, X_te_c)
+            pc, sc = _fit_val_tuned(est, X_tr_c, X_te_c)
             model_preds_vt[cname] = pc
             model_scores[cname] = sc
 
-        # Precompute per-cluster sufficient statistics for BOTH Val-Tuned F1 and PR-AUC
         _, inv = np.unique(prep.groups_test, return_inverse=True)
         n_clusters = int(inv.max()) + 1
         y_pos = (prep.y_test == 1).astype(np.int64)
+        pi_te = float(prep.y_test.mean())
 
-        f1_stats: Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+        f1_stats: Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
         pr_bins: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
-        obs_f1: Dict[str, float] = {}
-        obs_pr: Dict[str, float] = {}
+        obs_f1, obs_pr, obs_nl, obs_mcc = {}, {}, {}, {}
 
         for mname in all_models:
             p_arr = model_preds_vt[mname]
@@ -1385,10 +1413,15 @@ def run_stage4_5seed_cluster_bootstrap_v4(
             tp = np.bincount(inv, weights=(p_pos & y_pos), minlength=n_clusters).astype(np.float64)
             fp = np.bincount(inv, weights=(p_pos & (1 - y_pos)), minlength=n_clusters).astype(np.float64)
             fn = np.bincount(inv, weights=((1 - p_pos) & y_pos), minlength=n_clusters).astype(np.float64)
-            f1_stats[mname] = (tp, fp, fn)
+            tn = np.bincount(inv, weights=((1 - p_pos) & (1 - y_pos)), minlength=n_clusters).astype(np.float64)
+            f1_stats[mname] = (tp, fp, fn, tn)
             pr_bins[mname] = _build_cluster_pr_bins(s_arr, prep.y_test, inv, n_clusters, max_bins=256)
+
+            pr_v = float(average_precision_score(prep.y_test, s_arr)) if len(np.unique(prep.y_test)) == 2 else float("nan")
+            obs_pr[mname] = pr_v
+            obs_nl[mname] = (pr_v - pi_te) / max(1.0 - pi_te, 1e-12) if np.isfinite(pr_v) else float("nan")
             obs_f1[mname] = float(f1_score(prep.y_test, p_arr, zero_division=0))
-            obs_pr[mname] = float(average_precision_score(prep.y_test, s_arr)) if len(np.unique(prep.y_test)) == 2 else float("nan")
+            obs_mcc[mname] = float(matthews_corrcoef(prep.y_test, p_arr)) if len(np.unique(prep.y_test)) == 2 else 0.0
 
         seed_records.append(
             {
@@ -1398,44 +1431,62 @@ def run_stage4_5seed_cluster_bootstrap_v4(
                 "pr_bins": pr_bins,
                 "obs_f1": obs_f1,
                 "obs_pr": obs_pr,
+                "obs_nl": obs_nl,
+                "obs_mcc": obs_mcc,
             }
         )
         per_seed_summary.append(
             {
                 "seed": int(seed),
-                "n_test_rows": int(len(prep.y_test)),
+                "n_train": int(len(prep.y_train)),
+                "n_test": int(len(prep.y_test)),
+                "pi_train": round(float(prep.y_train.mean()), 4),
+                "pi_test": round(pi_te, 4),
                 "n_test_eps_clusters": n_clusters,
-                "test_mitm_pct": round(float(prep.y_test.mean()), 4),
+                "f1_trivial_all_pos": round(2.0 * pi_te / (1.0 + pi_te), 4) if pi_te > 0 else 0.0,
                 "val_tuned_f1": {k: round(v, 4) for k, v in obs_f1.items()},
                 "pr_auc": {k: round(v, 4) for k, v in obs_pr.items()},
+                "normalized_lift": {k: round(v, 4) for k, v in obs_nl.items()},
+                "mcc": {k: round(v, 4) for k, v in obs_mcc.items()},
             }
         )
         print(
-            f"    [Bootstrap v4/{sys_name}] Seed {seed} done in {time.perf_counter() - t_s0:.1f}s "
-            f"({best_model_name}: PR-AUC={obs_pr[best_model_name]:.4f}, ValF1={obs_f1[best_model_name]:.4f})",
+            f"    [Bootstrap v5/{sys_name}] Seed {seed} done in {time.perf_counter() - t_s0:.1f}s "
+            f"({best_model_name}: PR-AUC={obs_pr[best_model_name]:.4f}, NormLift={obs_nl[best_model_name]:.4f}, "
+            f"MCC={obs_mcc[best_model_name]:.4f})",
             flush=True,
         )
+        del prep, model_preds_vt, model_scores
+        gc.collect()
 
-    # Define exact pairwise comparisons requested
     pairs: List[Tuple[str, str]] = []
     if has_stateful:
-        pairs.append(("Stateless + Stateful RF", "Stateless-Only RF"))
-        pairs.append(("Stateless + Stateful RF", "Arpwatch/DAI Rule Baseline"))
+        pairs.extend(
+            [
+                ("Combined RF", "Stateless-Only RF"),
+                ("Combined RF", "Real Arpwatch"),
+                ("Combined RF", "Stateful-Only RF"),
+                ("Stateful-Only RF", "Stateless-Only RF"),
+                ("Stateful-Only RF", "Real Arpwatch"),
+                ("Stateless-Only RF", "Real Arpwatch"),
+            ]
+        )
     for cname in competitor_names:
         pairs.append((best_model_name, cname))
 
-    # Vectorized B=5000 paired cluster bootstrap across all 5 seeds for BOTH PR-AUC and Val-Tuned F1
     t_b0 = time.perf_counter()
     rng = np.random.default_rng(42)
     chunk = 500
     f1_deltas_boot = {pair: np.empty(n_bootstrap, dtype=np.float64) for pair in pairs}
     pr_deltas_boot = {pair: np.empty(n_bootstrap, dtype=np.float64) for pair in pairs}
+    mcc_deltas_boot = {pair: np.empty(n_bootstrap, dtype=np.float64) for pair in pairs}
 
     for start in range(0, n_bootstrap, chunk):
         end = min(start + chunk, n_bootstrap)
         m = end - start
         acc_f1 = {pair: np.zeros(m, dtype=np.float64) for pair in pairs}
         acc_pr = {pair: np.zeros(m, dtype=np.float64) for pair in pairs}
+        acc_mcc = {pair: np.zeros(m, dtype=np.float64) for pair in pairs}
 
         for rec in seed_records:
             G = rec["n_clusters"]
@@ -1443,16 +1494,17 @@ def run_stage4_5seed_cluster_bootstrap_v4(
             counts = rng.multinomial(G, probs_g, size=m).astype(np.float64)
             counts_f32 = counts.astype(np.float32)
 
-            # Compute F1 and PR-AUC once per model for this bootstrap chunk
-            f1_m: Dict[str, np.ndarray] = {}
-            pr_m: Dict[str, np.ndarray] = {}
+            f1_m, pr_m, mcc_m = {}, {}, {}
             for mname in all_models:
-                tp_v, fp_v, fn_v = rec["f1_stats"][mname]
-                TP = counts @ tp_v
-                FP = counts @ fp_v
-                FN = counts @ fn_v
-                den = 2.0 * TP + FP + FN
-                f1_m[mname] = np.where(den > 0, (2.0 * TP) / den, 0.0)
+                tp_v, fp_v, fn_v, tn_v = rec["f1_stats"][mname]
+                TP, FP, FN, TN = counts @ tp_v, counts @ fp_v, counts @ fn_v, counts @ tn_v
+                den_f1 = 2.0 * TP + FP + FN
+                f1_m[mname] = np.where(den_f1 > 0, (2.0 * TP) / den_f1, 0.0)
+
+                den_mcc = np.sqrt(np.maximum((TP + FP) * (TP + FN) * (TN + FP) * (TN + FN), 0.0))
+                mcc_m[mname] = np.divide(
+                    TP * TN - FP * FN, den_mcc, out=np.zeros_like(den_mcc), where=den_mcc > 0
+                )
 
                 pos_mat, neg_mat = rec["pr_bins"][mname]
                 tp_b = (counts_f32 @ pos_mat).astype(np.float64)
@@ -1462,20 +1514,21 @@ def run_stage4_5seed_cluster_bootstrap_v4(
                 tot_p = cum_tp[:, -1:]
                 prec = cum_tp / np.maximum(cum_tp + cum_fp, 1.0)
                 rec_curve = cum_tp / np.maximum(tot_p, 1.0)
-                d_rec = np.diff(rec_curve, axis=1, prepend=0.0)
-                pr_m[mname] = np.sum(prec * d_rec, axis=1)
+                pr_m[mname] = np.sum(prec * np.diff(rec_curve, axis=1, prepend=0.0), axis=1)
 
             for pair in pairs:
                 a_name, b_name = pair
                 acc_f1[pair] += (f1_m[a_name] - f1_m[b_name])
                 acc_pr[pair] += (pr_m[a_name] - pr_m[b_name])
+                acc_mcc[pair] += (mcc_m[a_name] - mcc_m[b_name])
 
         for pair in pairs:
             f1_deltas_boot[pair][start:end] = acc_f1[pair] / len(seed_records)
             pr_deltas_boot[pair][start:end] = acc_pr[pair] / len(seed_records)
+            mcc_deltas_boot[pair][start:end] = acc_mcc[pair] / len(seed_records)
 
     print(
-        f"    [Bootstrap v4/{sys_name}] Vectorized B={n_bootstrap} PR-AUC + Val-F1 bootstrap finished in "
+        f"    [Bootstrap v5/{sys_name}] Vectorized B={n_bootstrap} PR-AUC + MCC + Val-F1 bootstrap finished in "
         f"{time.perf_counter() - t_b0:.2f}s.",
         flush=True,
     )
@@ -1539,15 +1592,18 @@ def run_stage4_5seed_cluster_bootstrap_v4(
 
     return {
         "system": sys_name,
-        "split_stage": "Stage 4: True Euclidean distance eps=0.01 connected-component clusters",
+        "split_stage": "Stage 4: Stratified True-Distance eps=0.01 connected-component clusters",
         "best_model_label": best_model_name,
         "stateful_features_included": has_stateful,
+        "stateful_mode": "causal_full_stream_pre_split_(t-W,t]",
+        "arpwatch_mode": "real_learned_binding_table_val_tuned",
         "svm_implementation": "Nystroem(kernel='rbf', n_components=300) + LinearSVC",
         "seeds": list(seeds),
         "n_bootstrap": int(n_bootstrap),
         "p_resolution_floor": round(p_floor, 6),
         "per_seed_stage4_summary": per_seed_summary,
         "pr_auc_comparisons": _summarize_metric("obs_pr", pr_deltas_boot),
+        "mcc_comparisons": _summarize_metric("obs_mcc", mcc_deltas_boot),
         "val_tuned_f1_comparisons": _summarize_metric("obs_f1", f1_deltas_boot),
     }
 
@@ -1562,7 +1618,7 @@ def plot_shap_comparison(
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.4))
     configs = [
         (axes[0], shap_a.head(top_n).iloc[::-1], "System A: Edge-IIoTset (IoT/IIoT)", "#1f5a99"),
-        (axes[1], shap_b.head(top_n).iloc[::-1], "System B: CIC MitM (Enterprise LAN)", "#c05621"),
+        (axes[1], shap_b.head(top_n).iloc[::-1], "System B: CIC MitM (Smart-Home IoT LAN)", "#c05621"),
     ]
     for ax, df_top, title, color in configs:
         ax.barh(df_top["Feature"], df_top["Mean_Abs_SHAP"], color=color, edgecolor="none")

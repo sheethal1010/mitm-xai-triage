@@ -11,7 +11,7 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 from sklearn.compose import ColumnTransformer
 from sklearn.decomposition import PCA
-from sklearn.model_selection import GroupShuffleSplit, train_test_split
+from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold, StratifiedShuffleSplit, train_test_split
 from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -117,30 +117,36 @@ def _fit_transform_on_indices(
     split_mode: str = "exact_group",
 ) -> PreparedData:
     """Fit OHE, zero-variance filter, StandardScaler, and PCA STRICTLY on train_idx."""
-    df_train = df_clean.iloc[train_idx].reset_index(drop=True)
-    df_test = df_clean.iloc[test_idx].reset_index(drop=True)
     y_train = y[train_idx]
     y_test = y[test_idx]
     groups_train = groups[train_idx]
     groups_test = groups[test_idx]
 
-    transformers = []
-    if numeric_cols:
-        transformers.append(("num", "passthrough", numeric_cols))
-    if categorical_cols:
-        ohe = OneHotEncoder(
-            handle_unknown="ignore",
-            max_categories=15,
-            sparse_output=False,
-            dtype=np.float32,
-        )
-        transformers.append(("cat", ohe, categorical_cols))
+    if not categorical_cols and numeric_cols:
+        # Fast contiguous numpy path: avoids pandas BlockManager consolidation & deep copies
+        X_all_num = df_clean[numeric_cols].to_numpy(dtype=np.float32, copy=False)
+        X_train_raw = np.ascontiguousarray(X_all_num[train_idx], dtype=np.float32)
+        X_test_raw = np.ascontiguousarray(X_all_num[test_idx], dtype=np.float32)
+        raw_names = list(numeric_cols)
+    else:
+        df_train = df_clean.iloc[train_idx].reset_index(drop=True)
+        df_test = df_clean.iloc[test_idx].reset_index(drop=True)
+        transformers = []
+        if numeric_cols:
+            transformers.append(("num", "passthrough", numeric_cols))
+        if categorical_cols:
+            ohe = OneHotEncoder(
+                handle_unknown="ignore",
+                max_categories=15,
+                sparse_output=False,
+                dtype=np.float32,
+            )
+            transformers.append(("cat", ohe, categorical_cols))
 
-    ct = ColumnTransformer(transformers=transformers, remainder="drop")
-    X_train_raw = ct.fit_transform(df_train).astype(np.float32)
-    X_test_raw = ct.transform(df_test).astype(np.float32)
-
-    raw_names = [name.split("__", 1)[-1] for name in ct.get_feature_names_out()]
+        ct = ColumnTransformer(transformers=transformers, remainder="drop")
+        X_train_raw = ct.fit_transform(df_train).astype(np.float32)
+        X_test_raw = ct.transform(df_test).astype(np.float32)
+        raw_names = [name.split("__", 1)[-1] for name in ct.get_feature_names_out()]
 
     # Drop zero-variance columns computed strictly on train
     stds = X_train_raw.std(axis=0)
@@ -202,20 +208,23 @@ def _standardize_unique_rows(
     first_idx = pd.Series(np.arange(len(df_clean))).groupby(exact_groups).first().values
     df_u = df_clean.iloc[first_idx].reset_index(drop=True)
 
-    transformers = []
-    if numeric_cols:
-        transformers.append(("num", "passthrough", numeric_cols))
-    if categorical_cols:
-        ohe = OneHotEncoder(
-            handle_unknown="ignore",
-            max_categories=15,
-            sparse_output=False,
-            dtype=np.float32,
-        )
-        transformers.append(("cat", ohe, categorical_cols))
+    if not categorical_cols and numeric_cols:
+        U_raw = df_u[numeric_cols].to_numpy(dtype=np.float32, copy=True)
+    else:
+        transformers = []
+        if numeric_cols:
+            transformers.append(("num", "passthrough", numeric_cols))
+        if categorical_cols:
+            ohe = OneHotEncoder(
+                handle_unknown="ignore",
+                max_categories=15,
+                sparse_output=False,
+                dtype=np.float32,
+            )
+            transformers.append(("cat", ohe, categorical_cols))
 
-    ct = ColumnTransformer(transformers=transformers, remainder="drop")
-    U_raw = ct.fit_transform(df_u).astype(np.float32)
+        ct = ColumnTransformer(transformers=transformers, remainder="drop")
+        U_raw = ct.fit_transform(df_u).astype(np.float32)
     stds = U_raw.std(axis=0)
     keep = stds > 1e-6
     if not np.any(keep):
@@ -336,6 +345,70 @@ def compute_epsilon_near_duplicate_groups(
     )[float(eps)]
 
 
+def _stratified_group_train_test_indices(
+    y: np.ndarray,
+    groups: np.ndarray,
+    test_size: float = 0.30,
+    random_state: int = 42,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Perform a stratified group 70/30 split using StratifiedGroupKFold(n_splits=10, shuffle=True).
+
+    Assigns 3 stratified folds (~30%) to test and 7 folds (~70%) to train so train & test
+    class prevalences stay closely matched while enforcing strict zero group overlap.
+    """
+    n_unique_g = len(np.unique(groups))
+    n_pos_g = len(np.unique(groups[y == 1]))
+    n_neg_g = len(np.unique(groups[y == 0]))
+    min_cls_g = min(n_pos_g, n_neg_g)
+
+    if n_unique_g >= 10 and min_cls_g >= 4:
+        k_folds = min(10, max(3, min_cls_g))
+        n_test_folds = max(1, int(round(k_folds * test_size)))
+        best_split = None
+        best_prev_diff = float("inf")
+        global_pi = float((y == 1).mean())
+        for offset in range(3):
+            sgkf = StratifiedGroupKFold(n_splits=k_folds, shuffle=True, random_state=random_state + offset)
+            folds = [te for _, te in sgkf.split(np.zeros(len(y)), y, groups=groups)]
+            te_cand = np.sort(np.concatenate(folds[:n_test_folds]))
+            tr_cand = np.sort(np.concatenate(folds[n_test_folds:]))
+            if len(np.unique(y[tr_cand])) == 2 and len(np.unique(y[te_cand])) == 2:
+                diff = abs(float(y[te_cand].mean()) - global_pi) + abs(float(y[tr_cand].mean()) - global_pi)
+                if diff < best_prev_diff:
+                    best_prev_diff = diff
+                    best_split = (tr_cand, te_cand)
+        if best_split is not None:
+            return best_split
+
+    # Fallback to GroupShuffleSplit if too few groups per class
+    for offset in range(15):
+        gss = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state + offset)
+        tr_cand, te_cand = next(gss.split(np.zeros(len(y)), y, groups=groups))
+        if len(np.unique(y[tr_cand])) == 2 and len(np.unique(y[te_cand])) == 2:
+            return tr_cand, te_cand
+    gss = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state)
+    return next(gss.split(np.zeros(len(y)), y, groups=groups))
+
+
+def subsample_train_indices_stratified(
+    train_idx: np.ndarray,
+    y: np.ndarray,
+    target_n_train: int,
+    random_state: int = 42,
+) -> np.ndarray:
+    """Stratified-subsample train_idx to exact target_n_train (strictly within train, never touching test)."""
+    train_idx = np.asarray(train_idx, dtype=int)
+    if target_n_train <= 0 or len(train_idx) <= target_n_train:
+        return train_idx
+    y_tr = y[train_idx]
+    if len(np.unique(y_tr)) == 2 and min(np.bincount(y_tr)) >= 2:
+        sss = StratifiedShuffleSplit(n_splits=1, train_size=target_n_train, random_state=random_state)
+        sub_local, _ = next(sss.split(train_idx, y_tr))
+        return np.sort(train_idx[sub_local])
+    rng = np.random.default_rng(random_state)
+    return np.sort(rng.choice(train_idx, size=target_n_train, replace=False))
+
+
 def split_with_precomputed_groups(
     df_clean: pd.DataFrame,
     numeric_cols: List[str],
@@ -347,22 +420,32 @@ def split_with_precomputed_groups(
     random_state: int = 42,
     zero_overlap_warnings: Optional[List[str]] = None,
     split_mode: str = "exact_group",
+    stratified: bool = True,
+    max_train_rows: Optional[int] = None,
 ) -> PreparedData:
-    """Split using precomputed group labels and fit all transforms strictly on train_idx."""
+    """Split using precomputed group labels (stratified group split by default) and train-only transforms."""
     row_hashes = pd.util.hash_pandas_object(df_clean, index=False)
 
-    train_idx = test_idx = None
-    for offset in range(15):
-        gss = GroupShuffleSplit(
-            n_splits=1, test_size=test_size, random_state=random_state + offset
+    if stratified:
+        train_idx, test_idx = _stratified_group_train_test_indices(
+            y=y, groups=groups, test_size=test_size, random_state=random_state
         )
-        tr_cand, te_cand = next(gss.split(df_clean, y, groups=groups))
-        if len(np.unique(y[tr_cand])) == 2 and len(np.unique(y[te_cand])) == 2:
-            train_idx, test_idx = tr_cand, te_cand
-            break
-    if train_idx is None or test_idx is None:
-        gss = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state)
-        train_idx, test_idx = next(gss.split(df_clean, y, groups=groups))
+    else:
+        train_idx = test_idx = None
+        for offset in range(15):
+            gss = GroupShuffleSplit(
+                n_splits=1, test_size=test_size, random_state=random_state + offset
+            )
+            tr_cand, te_cand = next(gss.split(df_clean, y, groups=groups))
+            if len(np.unique(y[tr_cand])) == 2 and len(np.unique(y[te_cand])) == 2:
+                train_idx, test_idx = tr_cand, te_cand
+                break
+        if train_idx is None or test_idx is None:
+            gss = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state)
+            train_idx, test_idx = next(gss.split(df_clean, y, groups=groups))
+
+    if max_train_rows is not None and len(train_idx) > max_train_rows:
+        train_idx = subsample_train_indices_stratified(train_idx, y, max_train_rows, random_state=random_state)
 
     # Hard assertions: zero exact-row leakage AND zero group leakage
     train_hash_set = set(row_hashes.iloc[train_idx].values)
@@ -398,8 +481,10 @@ def group_aware_split_and_transform(
     eps: float = 0.01,
     coerce_numeric: bool = True,
     precomputed_groups: Optional[np.ndarray] = None,
+    stratified: bool = True,
+    max_train_rows: Optional[int] = None,
 ) -> PreparedData:
-    """Perform group-aware split ('exact' or true Euclidean 'epsilon') and train-only transforms."""
+    """Perform stratified group-aware split ('exact' or true Euclidean 'epsilon') and train-only transforms."""
     if coerce_numeric:
         df_clean, numeric_cols, categorical_cols = clean_and_coerce_features(df)
     else:
@@ -435,6 +520,8 @@ def group_aware_split_and_transform(
         random_state=random_state,
         zero_overlap_warnings=zero_overlap_warnings,
         split_mode=split_mode,
+        stratified=stratified,
+        max_train_rows=max_train_rows,
     )
 
 
@@ -445,6 +532,7 @@ def random_split_and_transform(
     coerce_numeric: bool = True,
     n_pca: int = 16,
     random_state: int = 42,
+    max_train_rows: Optional[int] = None,
 ) -> PreparedData:
     """Naive stratified random 70/30 split for Stage 1 & Stage 2 leakage audit comparisons."""
     if coerce_numeric:
@@ -458,6 +546,8 @@ def random_split_and_transform(
     train_idx, test_idx = train_test_split(
         idx, test_size=test_size, stratify=y, random_state=random_state
     )
+    if max_train_rows is not None and len(train_idx) > max_train_rows:
+        train_idx = subsample_train_indices_stratified(train_idx, y, max_train_rows, random_state=random_state)
     row_hashes = pd.util.hash_pandas_object(df_clean, index=False)
     groups = pd.factorize(row_hashes)[0]
     return _fit_transform_on_indices(

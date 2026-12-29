@@ -6,6 +6,8 @@ kaggle.json
 # Data & caches
 data/*
 !data/lab_sessions/
+*.pcap
+*.pcapng
 *.csv
 !results/*.csv
 !data/lab_sessions/*.csv

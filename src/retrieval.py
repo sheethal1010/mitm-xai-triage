@@ -87,6 +87,25 @@ def evaluate_retrieval(
     return metrics, nn, distances, indices
 
 
+def _exact_knn_faiss_or_brute(
+    X_train: np.ndarray, X_test: np.ndarray, k: int
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Exact Euclidean k-NN via FAISS IndexFlatL2 (fast) with brute-force NearestNeighbors fallback."""
+    try:
+        import faiss  # type: ignore
+
+        X_tr_f32 = np.ascontiguousarray(X_train.astype(np.float32))
+        X_te_f32 = np.ascontiguousarray(X_test.astype(np.float32))
+        flat = faiss.IndexFlatL2(X_tr_f32.shape[1])
+        flat.add(X_tr_f32)
+        d_sq, idx = flat.search(X_te_f32, k)
+        return np.sqrt(np.maximum(d_sq, 0.0)), idx
+    except ImportError:
+        nn = NearestNeighbors(n_neighbors=k, metric="euclidean", algorithm="brute")
+        nn.fit(X_train)
+        return nn.kneighbors(X_test)
+
+
 def evaluate_retrieval_diagnostics(
     X_train_scaled: np.ndarray,
     X_test_scaled: np.ndarray,
@@ -97,13 +116,8 @@ def evaluate_retrieval_diagnostics(
     k: int = 3,
 ) -> Dict[str, Any]:
     """Audit PCA neighborhood preservation, distance-tie-aware HNSW Recall@3, and NN distances."""
-    nn_raw = NearestNeighbors(n_neighbors=k, metric="euclidean", algorithm="auto")
-    nn_raw.fit(X_train_scaled)
-    dists_raw, idx_raw = nn_raw.kneighbors(X_test_scaled)
-
-    nn_pca_exact = NearestNeighbors(n_neighbors=k, metric="euclidean", algorithm="brute")
-    nn_pca_exact.fit(X_train_pca)
-    dists_pca, idx_pca_exact = nn_pca_exact.kneighbors(X_test_pca)
+    dists_raw, idx_raw = _exact_knn_faiss_or_brute(X_train_scaled, X_test_scaled, k)
+    dists_pca, idx_pca_exact = _exact_knn_faiss_or_brute(X_train_pca, X_test_pca, k)
 
     ret_metrics, _, _, _ = evaluate_retrieval(
         X_train_pca, y_train, X_test_pca, y_test, k_list=(1, 3, 5)
@@ -225,9 +239,7 @@ def evaluate_selective_prediction(
     k: int = 3,
 ) -> pd.DataFrame:
     """Compare selective prediction (coverage vs error & F1) across RF, Retrieval, and Combined."""
-    nn = NearestNeighbors(n_neighbors=k, metric="euclidean", algorithm="auto")
-    nn.fit(X_train_pca)
-    dists, nbrs = nn.kneighbors(X_test_pca)
+    dists, nbrs = _exact_knn_faiss_or_brute(X_train_pca, X_test_pca, k)
 
     nbr_labels = y_train[nbrs]  # (n_test, k)
     mean_dist = dists.mean(axis=1)

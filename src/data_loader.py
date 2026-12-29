@@ -269,6 +269,10 @@ def load_system_a_edge_iiot(
         "raw_benign_rows": int((y == 0).sum()),
         "raw_unstripped_df": raw_unstripped_df,
         "raw_columns_inventory": raw_inventory,
+        "stateful_provenance": {
+            "category": "capture_level_arp_protocol",
+            "description": "Edge-IIoTset: capture-level ARP/protocol & host IP rolling features (no L2 MAC column)",
+        },
         "timestamps": timestamps,
         "timestamp_col": ts_col,
     }
@@ -279,7 +283,7 @@ def load_system_b_cic_mitm(
     max_rows: int | None = None,
     random_state: int = 42,
 ) -> Tuple[pd.DataFrame, np.ndarray, Dict]:
-    """Load CIC MitM ARP Spoofing enterprise dataset with identifier leakage removed."""
+    """Load CIC MitM ARP Spoofing smart-home IoT LAN (UNSW/CIC MitM) dataset with identifier leakage removed."""
     import kagglehub
 
     dataset_root = Path(
@@ -320,7 +324,7 @@ def load_system_b_cic_mitm(
     meta = {
         "system": "System B",
         "dataset": "CIC MitM ARP Spoofing",
-        "network_type": "Enterprise LAN (TCP/IP, ARP)",
+        "network_type": "Smart-Home IoT LAN (UNSW/CIC MitM)",
         "attack_types": "ARP Spoofing (MitM)",
         "sensors_included": 1,
         "raw_total_rows": int(len(df)),
@@ -328,6 +332,10 @@ def load_system_b_cic_mitm(
         "raw_benign_rows": int((y == 0).sum()),
         "raw_unstripped_df": raw_unstripped_df,
         "raw_columns_inventory": raw_inventory,
+        "stateful_provenance": {
+            "category": "true_l2_mac_ip",
+            "description": "Smart-Home IoT LAN (UNSW/CIC MitM): true Layer-2 MAC-IP causal streaming stateful features",
+        },
         "timestamps": timestamps,
         "timestamp_col": ts_col,
     }
@@ -446,6 +454,10 @@ def load_system_c_ciciot2023(
         "raw_benign_rows": int((y == 0).sum()),
         "raw_unstripped_df": raw_unstripped_df,
         "raw_columns_inventory": raw_inventory,
+        "stateful_provenance": {
+            "category": "identifier_free",
+            "description": "CICIoT2023: identifier-free aggregated flow statistics (no raw IP/MAC/timestamp columns)",
+        },
         "timestamps": timestamps,
         "timestamp_col": ts_col,
     }
@@ -528,6 +540,10 @@ def load_system_d_ton_iot(
         "raw_benign_rows": int((y == 0).sum()),
         "raw_unstripped_df": raw_unstripped_df,
         "raw_columns_inventory": raw_inventory,
+        "stateful_provenance": {
+            "category": "host_ip_fanin_fanout",
+            "description": "ToN-IoT: host-level IP burst & fan-in/fan-out causal streaming stateful features (no L2 MAC)",
+        },
         "timestamps": timestamps,
         "timestamp_col": ts_col,
     }
@@ -687,9 +703,15 @@ def generate_synthetic_system(
 
     net_map = {
         "System A": ("IoT/IIoT", "DNS + ARP (Synthetic)"),
-        "System B": ("Enterprise LAN", "ARP (Synthetic)"),
+        "System B": ("Smart-Home IoT LAN (UNSW/CIC MitM)", "ARP (Synthetic)"),
         "System C": ("IoT Testbed (CICIoT2023)", "ARP + DNS Spoofing (Synthetic)"),
         "System D": ("UNSW Cyber Range (ToN-IoT)", "MitM (Synthetic)"),
+    }
+    prov_map = {
+        "System A": {"category": "capture_level_arp_protocol", "description": "Synthetic Edge-IIoTset ARP/IP stateful"},
+        "System B": {"category": "true_l2_mac_ip", "description": "Synthetic Smart-Home IoT LAN (UNSW/CIC MitM) L2 MAC-IP stateful"},
+        "System C": {"category": "identifier_free", "description": "Synthetic CICIoT2023 identifier-free"},
+        "System D": {"category": "host_ip_fanin_fanout", "description": "Synthetic ToN-IoT host IP fan-in/fan-out stateful"},
     }
     net_t, att_t = net_map.get(system_name, ("Network", "MitM (Synthetic)"))
 
@@ -704,6 +726,7 @@ def generate_synthetic_system(
         "raw_benign_rows": int((y == 0).sum()),
         "raw_unstripped_df": raw_unstripped_df,
         "raw_columns_inventory": raw_inventory,
+        "stateful_provenance": prov_map.get(system_name, {"category": "unknown", "description": "Synthetic"}),
         "timestamps": ts_arr,
         "timestamp_col": timestamp_col,
     }
