@@ -300,6 +300,7 @@ def _build_claims_ledger_v5(
 
 def run_pipeline(
     synthetic_test: bool = False,
+    fast_mode: bool = False,
     out_dir: Path = Path("results"),
     systems_arg: str = "all",
     lab_dir: Path = Path("data/lab_sessions"),
@@ -308,9 +309,10 @@ def run_pipeline(
     out_dir.mkdir(parents=True, exist_ok=True)
     selected = _parse_systems(systems_arg)
     selected_set: Set[str] = set(selected)
+    mode_tag = "synthetic" if synthetic_test else ("fast" if fast_mode else "full_deep")
 
     print(
-        f"[MODE] v5 IEEE pipeline | synthetic={synthetic_test} | systems={','.join(selected)}",
+        f"[MODE] v5 IEEE pipeline | mode={mode_tag} | synthetic={synthetic_test} | fast={fast_mode} | systems={','.join(selected)}",
         flush=True,
     )
 
@@ -320,16 +322,37 @@ def run_pipeline(
 
     if synthetic_test:
         index_sizes = (1000, 5000, 10000, 25000)
-        n_bootstrap_v5 = 5000
+        n_bootstrap_v5 = 2000 if fast_mode else 5000
         e2e_single_trials = 15
         e2e_batch_size = 200
         synth_audit_flows = 4000
+        seeds_eval = (42, 101, 202) if fast_mode else (42, 101, 202, 303, 404)
+        shap_table_n = 200
+        shap_triage_n = 150
+        ablation_steps = 12
+        ablation_shap_n = 100
+    elif fast_mode:
+        index_sizes = (1000, 5000, 10000, 25000, 50000)
+        n_bootstrap_v5 = 2000
+        e2e_single_trials = 25
+        e2e_batch_size = 300
+        synth_audit_flows = 5000
+        seeds_eval = (42, 101, 202)
+        shap_table_n = 200
+        shap_triage_n = 200
+        ablation_steps = 15
+        ablation_shap_n = 100
     else:
         index_sizes = (1000, 5000, 10000, 25000, 50000, 75000, 100000)
         n_bootstrap_v5 = 5000
         e2e_single_trials = 40
         e2e_batch_size = 500
         synth_audit_flows = 10_000
+        seeds_eval = (42, 101, 202, 303, 404)
+        shap_table_n = 500
+        shap_triage_n = 400
+        ablation_steps = 25
+        ablation_shap_n = 300
 
     table2_rows = []
     table3_rows = []
@@ -357,7 +380,7 @@ def run_pipeline(
     latency_source = None
 
     eps_grid = (0.001, 0.005, 0.01, 0.02, 0.05, 0.1)
-    seeds_5 = (42, 101, 202, 303, 404)
+    seeds_5 = seeds_eval
 
     for X_df, y, meta in datasets:
         t_sys0 = time.perf_counter()
@@ -396,9 +419,9 @@ def run_pipeline(
             print(f"  [WARNING] Zero-overlap features in {sys_name}: {data.zero_overlap_warnings}", flush=True)
 
         # Unified GroupKFold RF tuning ONCE per system
-        print(f"  [1/7] Tuning unified GroupKFold Random Forest for {sys_name}...", flush=True)
+        print(f"  [1/7] Tuning unified GroupKFold Random Forest for {sys_name} (mode={mode_tag})...", flush=True)
         best_rf, cv_best_f1 = tune_rf_with_groupkfold(
-            data.X_train_raw, data.y_train, data.groups_train, random_state=42
+            data.X_train_raw, data.y_train, data.groups_train, random_state=42, fast_mode=fast_mode
         )
         train_mitm = int((data.y_train == 1).sum())
         train_benign = int((data.y_train == 0).sum())
@@ -420,9 +443,9 @@ def run_pipeline(
             },
         }
 
-        # Stratified 5-seed epsilon sweep (Systems A, B, and E) or single eps=0.01 cluster computation
+        # Stratified epsilon sweep (Systems A, B, and E) or single eps=0.01 cluster computation
         if sys_name in ("System A", "System B", "System E"):
-            print(f"  [2/7] Running 5-seed stratified FAISS epsilon sweep {eps_grid}...", flush=True)
+            print(f"  [2/7] Running {len(seeds_5)}-seed stratified FAISS epsilon sweep {eps_grid}...", flush=True)
             df_sweep, groups_by_eps = run_epsilon_sweep(
                 X_df, y, sys_name, best_rf_template=best_rf, eps_values=eps_grid, seeds=seeds_5
             )
@@ -473,7 +496,7 @@ def run_pipeline(
             best_rf,
             data.X_test_raw,
             data.feature_names,
-            max_shap_samples=250 if synthetic_test else 500,
+            max_shap_samples=shap_table_n,
             random_state=42,
             y_test=data.y_test,
         )
@@ -495,24 +518,26 @@ def run_pipeline(
 
         # Iterative top-TreeSHAP ablation on System A (Edge-IIoTset) AND System C (CICIoT2023)
         if sys_name == "System A":
-            print("  [4b/7] Running System A iterative top-TreeSHAP ablation curve...", flush=True)
+            print(f"  [4b/7] Running System A iterative top-TreeSHAP ablation curve (steps={ablation_steps})...", flush=True)
             system_a_ablation_df = run_iterative_shap_ablation(
                 data_stage4, "System A", best_rf_template=best_rf,
-                max_steps=12 if synthetic_test else 25,
-                max_shap_samples=200 if synthetic_test else 300,
+                max_steps=ablation_steps,
+                max_shap_samples=ablation_shap_n,
                 random_state=42,
             )
         elif sys_name == "System C":
-            print("  [4b/7] Running System C (CICIoT2023) iterative top-TreeSHAP ablation curve...", flush=True)
+            print(f"  [4b/7] Running System C (CICIoT2023) iterative top-TreeSHAP ablation curve (steps={ablation_steps})...", flush=True)
             system_c_ablation_df = run_iterative_shap_ablation(
                 data_stage4, "System C", best_rf_template=best_rf,
-                max_steps=12 if synthetic_test else 25,
-                max_shap_samples=200 if synthetic_test else 300,
+                max_steps=ablation_steps,
+                max_shap_samples=ablation_shap_n,
                 random_state=42,
             )
 
         # Table 4 baselines & ablation
-        df_base, stump_info = run_baselines_and_ablation(data, best_rf, sys_name, random_state=42)
+        df_base, stump_info = run_baselines_and_ablation(
+            data, best_rf, sys_name, random_state=42, fast_mode=fast_mode
+        )
         table4_frames.append(df_base)
 
         if is_core_ab:
@@ -618,8 +643,8 @@ def run_pipeline(
             )
         )
 
-        # v5 5-seed Stage 4 Stratified Cluster Bootstrap (B=5000, PR-AUC + MCC + Val-F1, Causal Stateful + Real Arpwatch)
-        print(f"  [7/7] Running v5 5-seed Stage 4 cluster bootstrap (B={n_bootstrap_v5}, PR-AUC + MCC + Val-F1)...", flush=True)
+        # v5 Stage 4 Stratified Cluster Bootstrap (PR-AUC + MCC + Val-F1, Causal Stateful + Real Arpwatch)
+        print(f"  [7/7] Running v5 {len(seeds_5)}-seed Stage 4 cluster bootstrap (B={n_bootstrap_v5}, PR-AUC + MCC + Val-F1)...", flush=True)
         bootstrap_v5_summary[sys_name] = run_stage4_5seed_cluster_bootstrap_v5(
             X_df,
             y,
@@ -629,6 +654,7 @@ def run_pipeline(
             seeds=seeds_5,
             n_bootstrap=n_bootstrap_v5,
             precomputed_sf_full=precomputed_sf,
+            fast_mode=fast_mode,
         )
 
         # End-to-end latency breakdown + Stage 4 SOC Triage Card
@@ -654,7 +680,7 @@ def run_pipeline(
             data_stage4.X_test_raw,
             data_stage4.feature_names,
             data_stage4.groups_train,
-            max_shap_samples=200 if synthetic_test else 400,
+            max_shap_samples=shap_triage_n,
             random_state=42,
             rf_template=best_rf,
             y_test=data_stage4.y_test,
@@ -776,6 +802,7 @@ def run_pipeline(
     plot_cross_dataset_audit(df_cross_audit, stateful_cross_v5, out_dir / "fig_cross_dataset_audit.png")
 
     hardware_report = collect_system_hardware()
+    hardware_report["run_mode"] = mode_tag
     hardware_report["end_to_end_latency_ms"] = e2e_latency_summary
     hardware_report["total_pipeline_runtime_sec"] = round(time.perf_counter() - t_pipeline0, 2)
 
@@ -789,6 +816,7 @@ def run_pipeline(
         audit_val_synth=audit_val_synth,
         sys_e_sensitivity=sys_e_sensitivity_json,
     )
+    claims_ledger_v5["run_mode"] = mode_tag
 
     json_outputs = {
         "rf_hyperparameters.json": rf_hyperparams_log,
@@ -836,6 +864,11 @@ if __name__ == "__main__":
         help="Run fast offline verification on synthetic data without downloading Kaggle datasets.",
     )
     parser.add_argument(
+        "--fast",
+        action="store_true",
+        help="Quick ~15-20 min 5-system reproduction mode (bounded RF depth, HistGradientBoosting, 3-seed sweep/bootstrap B=2000, 15-step SHAP ablation). Default without --fast runs the full deep IEEE archival benchmark.",
+    )
+    parser.add_argument(
         "--systems",
         type=str,
         default="all",
@@ -851,6 +884,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     run_pipeline(
         synthetic_test=args.synthetic_test,
+        fast_mode=args.fast,
         out_dir=args.out_dir,
         systems_arg=args.systems,
         lab_dir=args.lab_dir,

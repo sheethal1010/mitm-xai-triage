@@ -72,18 +72,27 @@ def tune_rf_with_groupkfold(
     y_train: np.ndarray,
     groups_train: np.ndarray,
     random_state: int = 42,
+    fast_mode: bool = False,
 ) -> Tuple[RandomForestClassifier, float]:
-    """Tune Random Forest once via 5-fold GroupKFold GridSearchCV; return fitted best_rf & CV F1."""
-    param_grid = {
-        "n_estimators": [100, 150],
-        "max_depth": [10, 20, None],
-    }
+    """Tune Random Forest once via GroupKFold GridSearchCV; return fitted best_rf & CV F1."""
+    if fast_mode:
+        param_grid = {
+            "n_estimators": [100],
+            "max_depth": [10, 16, 20],
+        }
+        max_cv_splits = 3
+    else:
+        param_grid = {
+            "n_estimators": [100, 150],
+            "max_depth": [10, 20, None],
+        }
+        max_cv_splits = 5
     base_rf = RandomForestClassifier(
         class_weight="balanced",
         random_state=random_state,
         n_jobs=2 if os.name == "nt" else -1,
     )
-    n_splits = min(5, max(2, len(np.unique(groups_train))))
+    n_splits = min(max_cv_splits, max(2, len(np.unique(groups_train))))
     gkf = GroupKFold(n_splits=n_splits)
     grid = GridSearchCV(
         base_rf,

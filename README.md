@@ -2,7 +2,8 @@
 
 # Similarity-Based Incident Triage for Man-in-the-Middle Attacks Using Explainable Machine Learning
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sheethal1010/mitm-xai-triage/blob/main/notebooks/reproduce_all.ipynb)
+[![Open In Colab (Fast ~15-20 min)](https://img.shields.io/badge/Colab-Fast_~15--20m-F9AB00?logo=googlecolab&logoColor=white)](https://colab.research.google.com/github/sheethal1010/mitm-xai-triage/blob/main/notebooks/reproduce_fast.ipynb)
+[![Open In Colab (Full Deep)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sheethal1010/mitm-xai-triage/blob/main/notebooks/reproduce_all.ipynb)
 [![Open In Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/sheethal1010/mitm-xai-triage/blob/main/notebooks/reproduce_all.ipynb)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -40,12 +41,19 @@ flowchart LR
 
 ---
 
-## Quick Start
+## Quick Start (Fast Mode vs. Full Deep Archival Mode)
 
-### Option A: One-Click Google Colab (Recommended)
-1. Click the **Open in Colab** badge at the top of this README.
+We provide **two reproducible execution profiles** so reviewers and practitioners can verify all 5 systems quickly first, or run the full archival IEEE benchmark:
+
+| Profile | Notebook / Command | Est. 2-vCPU Colab Time | Key Settings |
+| :--- | :--- | :---: | :--- |
+| **Fast / Mini (`--fast`)** | [`notebooks/reproduce_fast.ipynb`](https://colab.research.google.com/github/sheethal1010/mitm-xai-triage/blob/main/notebooks/reproduce_fast.ipynb) · `python run_all.py --fast --systems all` | **~15–20 min** | `max_depth=[10,16,20]`, `HistGradientBoosting`, 3-seed sweep & bootstrap (`B=2000`), 15-step SHAP ablation (`n=100`), full 6-session lab suite |
+| **Full Deep (Default)** | [`notebooks/reproduce_all.ipynb`](https://colab.research.google.com/github/sheethal1010/mitm-xai-triage/blob/main/notebooks/reproduce_all.ipynb) · `python run_all.py --systems all` | **~3–5 hrs** | `max_depth=[10,20,None]`, standard `GradientBoosting`, 5-seed sweep & bootstrap (`B=5000`), 25-step SHAP ablation (`n=300`), 100k latency sweep |
+
+### Option A: One-Click Google Colab (Fast or Full Deep)
+1. Click **Colab Fast (~15–20m)** (recommended first check) or **Open in Colab (Full Deep)** at the top of this README.
 2. In Colab, open **Secrets (key icon)** and add `KAGGLE_USERNAME` and `KAGGLE_KEY`.
-3. Click **Runtime -> Run all**. All v5 tables, JSON audits, verified claims ledger, and 300-DPI figures are exported as `mitm_results_v5.zip`.
+3. Click **Runtime -> Run all**. All v5 tables, JSON audits, verified claims ledger, and 300-DPI figures are exported as `mitm_results_v5_fast.zip` or `mitm_results_v5.zip`.
 
 ### Option B: One-Click Kaggle Notebooks
 1. Click the **Open in Kaggle** badge at the top of this README.
@@ -59,16 +67,20 @@ pip install -r requirements.txt
 export KAGGLE_USERNAME="your_username"
 export KAGGLE_KEY="your_api_key"
 
-# Run all 5 systems (A-E) and audit ledger consistency
+# Quick ~15-20 min reproduction across all 5 systems (A-E)
+python run_all.py --fast --systems all --out-dir results_fast
+python scripts/verify_ledger.py --results-dir results_fast
+
+# Full deep archival IEEE reproduction across all 5 systems (A-E)
 python run_all.py --systems all
 python scripts/verify_ledger.py --results-dir results
 
 # Run only System E (6-session VMware lab, no Kaggle credentials needed)
-python run_all.py --systems E
-python scripts/verify_ledger.py --results-dir results
+python run_all.py --fast --systems E --out-dir results_fast
+python scripts/verify_ledger.py --results-dir results_fast
 
 # Offline smoke test across synthetic A-E
-python run_all.py --synthetic-test
+python run_all.py --synthetic-test --fast
 ```
 
 ---
@@ -88,7 +100,8 @@ mitm-xai-triage/
 │   ├── capture_lab_ssh.py          # Host-side VMware SSH/SCP + tshark orchestrator
 │   └── verify_ledger.py            # Automated consistency auditor across all v5 CSVs/JSONs
 ├── notebooks/
-│   └── reproduce_all.ipynb         # One-click Colab & Kaggle runner (exports mitm_results_v5.zip)
+│   ├── reproduce_fast.ipynb        # Quick ~15-20 min Colab/Kaggle runner (exports mitm_results_v5_fast.zip)
+│   └── reproduce_all.ipynb         # Full deep archival Colab/Kaggle runner (exports mitm_results_v5.zip)
 ├── src/
 │   ├── data_loader.py              # Systems A-D Kaggle loaders + stateful provenance + inventory
 │   ├── lab_loader.py               # System E 6-session loader, idle tail trim, causal buffer, cross-tool tests & ablations

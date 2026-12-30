@@ -16,7 +16,11 @@ import pandas as pd
 from scipy import stats
 from sklearn.base import clone
 from sklearn.dummy import DummyClassifier
-from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import (
+    GradientBoostingClassifier,
+    HistGradientBoostingClassifier,
+    RandomForestClassifier,
+)
 from sklearn.kernel_approximation import Nystroem
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -633,6 +637,7 @@ def run_iterative_shap_ablation(
 
     step = len(rows)
     while len(cur_names) > 2 and step <= max_steps:
+        t_st = time.perf_counter()
         shap_df, _, _ = compute_shap_for_rf(
             clf, cur_X_te, cur_names, max_shap_samples=max_shap_samples, random_state=random_state, y_test=y_te
         )
@@ -646,6 +651,11 @@ def run_iterative_shap_ablation(
         cur_names = [cur_names[i] for i in keep_idx]
 
         clf, cur_f1, cur_pr = _record(step, top_feat, top_val, cur_X_tr, cur_X_te, cur_names)
+        print(
+            f"    [SHAP Ablation/{system_name}] Step {step}/{max_steps} dropped '{top_feat}' "
+            f"(PR-AUC={cur_pr:.4f}, ValF1={cur_f1:.4f}, {time.perf_counter() - t_st:.1f}s)",
+            flush=True,
+        )
         step += 1
 
         if step >= 12 and (base_f1 - cur_f1 >= 0.25) and (base_pr - cur_pr >= 0.25):
@@ -1031,6 +1041,7 @@ def run_baselines_and_ablation(
     best_rf: RandomForestClassifier,
     system_name: str,
     random_state: int = 42,
+    fast_mode: bool = False,
 ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
     """Run null baselines, fast supervised baselines (Nystroem+LinearSVC), and ablations with v5 metrics."""
     rows: List[Dict[str, Any]] = []
@@ -1190,17 +1201,30 @@ def run_baselines_and_ablation(
     )
 
     # 7. Fast Supervised Baselines
-    n_nys = min(300, data.X_train_scaled.shape[0])
+    n_nys = min(200 if fast_mode else 300, data.X_train_scaled.shape[0])
+    gb_clf = (
+        HistGradientBoostingClassifier(random_state=random_state)
+        if fast_mode
+        else GradientBoostingClassifier(random_state=random_state)
+    )
+    mlp_clf = (
+        MLPClassifier(
+            hidden_layer_sizes=(64, 32), max_iter=150, early_stopping=True,
+            n_iter_no_change=5, random_state=random_state,
+        )
+        if fast_mode
+        else MLPClassifier(
+            hidden_layer_sizes=(64, 32), max_iter=400, early_stopping=True, random_state=random_state
+        )
+    )
     baselines = {
         "Logistic Regression": LogisticRegression(max_iter=1000, class_weight="balanced", random_state=random_state),
         "SVM (Nystroem-RBF + LinearSVC)": make_pipeline(
             Nystroem(kernel="rbf", n_components=n_nys, random_state=random_state),
             LinearSVC(class_weight="balanced", dual="auto", max_iter=2000, random_state=random_state),
         ),
-        "Gradient Boosting": GradientBoostingClassifier(random_state=random_state),
-        "MLP (Neural Net)": MLPClassifier(
-            hidden_layer_sizes=(64, 32), max_iter=400, early_stopping=True, random_state=random_state
-        ),
+        "Gradient Boosting": gb_clf,
+        "MLP (Neural Net)": mlp_clf,
         "Decision Tree": DecisionTreeClassifier(max_depth=10, class_weight="balanced", random_state=random_state),
         "Naive Bayes": GaussianNB(),
     }
@@ -1262,6 +1286,7 @@ def run_stage4_5seed_cluster_bootstrap_v5(
     seeds: Tuple[int, ...] = (42, 101, 202, 303, 404),
     n_bootstrap: int = 5000,
     precomputed_sf_full: Optional[Tuple[pd.DataFrame, Dict[str, Any]]] = None,
+    fast_mode: bool = False,
 ) -> Dict[str, Any]:
     """v5 5-seed strict Stage 4 Stratified Cluster Bootstrap (B=5000) using CAUSAL streaming features & Real Arpwatch.
 
@@ -1374,12 +1399,27 @@ def run_stage4_5seed_cluster_bootstrap_v5(
             model_preds_vt["Real Arpwatch"] = p_arp
             model_scores["Real Arpwatch"] = s_arp
 
-        n_nys = min(300, prep.X_train_scaled.shape[0])
+        n_nys = min(200 if fast_mode else 300, prep.X_train_scaled.shape[0])
+        gb_est = (
+            HistGradientBoostingClassifier(random_state=seed)
+            if fast_mode
+            else GradientBoostingClassifier(random_state=seed)
+        )
+        mlp_est = (
+            MLPClassifier(
+                hidden_layer_sizes=(64, 32), max_iter=150, early_stopping=True,
+                n_iter_no_change=5, random_state=seed,
+            )
+            if fast_mode
+            else MLPClassifier(
+                hidden_layer_sizes=(64, 32), max_iter=400, early_stopping=True, random_state=seed
+            )
+        )
         comp_specs = [
             ("Coupled PCA(16) + RF", rf_base, prep.X_train_pca, prep.X_test_pca),
             ("Decision Tree", DecisionTreeClassifier(max_depth=10, class_weight="balanced", random_state=seed), prep.X_train_scaled, prep.X_test_scaled),
-            ("Gradient Boosting", GradientBoostingClassifier(random_state=seed), prep.X_train_scaled, prep.X_test_scaled),
-            ("MLP (Neural Net)", MLPClassifier(hidden_layer_sizes=(64, 32), max_iter=400, early_stopping=True, random_state=seed), prep.X_train_scaled, prep.X_test_scaled),
+            ("Gradient Boosting", gb_est, prep.X_train_scaled, prep.X_test_scaled),
+            ("MLP (Neural Net)", mlp_est, prep.X_train_scaled, prep.X_test_scaled),
             (
                 "Nystroem+LinearSVC",
                 make_pipeline(
@@ -1499,7 +1539,7 @@ def run_stage4_5seed_cluster_bootstrap_v5(
                 tp_v, fp_v, fn_v, tn_v = rec["f1_stats"][mname]
                 TP, FP, FN, TN = counts @ tp_v, counts @ fp_v, counts @ fn_v, counts @ tn_v
                 den_f1 = 2.0 * TP + FP + FN
-                f1_m[mname] = np.where(den_f1 > 0, (2.0 * TP) / den_f1, 0.0)
+                f1_m[mname] = np.divide(2.0 * TP, den_f1, out=np.zeros_like(den_f1), where=den_f1 > 0)
 
                 den_mcc = np.sqrt(np.maximum((TP + FP) * (TP + FN) * (TN + FP) * (TN + FN), 0.0))
                 mcc_m[mname] = np.divide(
@@ -1592,12 +1632,16 @@ def run_stage4_5seed_cluster_bootstrap_v5(
 
     return {
         "system": sys_name,
+        "run_mode": "fast" if fast_mode else "full_deep",
         "split_stage": "Stage 4: Stratified True-Distance eps=0.01 connected-component clusters",
         "best_model_label": best_model_name,
         "stateful_features_included": has_stateful,
         "stateful_mode": "causal_full_stream_pre_split_(t-W,t]",
         "arpwatch_mode": "real_learned_binding_table_val_tuned",
-        "svm_implementation": "Nystroem(kernel='rbf', n_components=300) + LinearSVC",
+        "gradient_boosting_implementation": (
+            "HistGradientBoostingClassifier" if fast_mode else "GradientBoostingClassifier"
+        ),
+        "svm_implementation": f"Nystroem(kernel='rbf', n_components={200 if fast_mode else 300}) + LinearSVC",
         "seeds": list(seeds),
         "n_bootstrap": int(n_bootstrap),
         "p_resolution_floor": round(p_floor, 6),
