@@ -351,8 +351,8 @@ def run_pipeline(
         seeds_eval = (42, 101, 202, 303, 404)
         shap_table_n = 500
         shap_triage_n = 400
-        ablation_steps = 25
-        ablation_shap_n = 300
+        ablation_steps = 20
+        ablation_shap_n = 150
 
     table2_rows = []
     table3_rows = []

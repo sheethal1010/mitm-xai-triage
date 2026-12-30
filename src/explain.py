@@ -84,7 +84,7 @@ def tune_rf_with_groupkfold(
     else:
         param_grid = {
             "n_estimators": [100, 150],
-            "max_depth": [10, 20, None],
+            "max_depth": [10, 16, 20],
         }
         max_cv_splits = 5
     base_rf = RandomForestClassifier(

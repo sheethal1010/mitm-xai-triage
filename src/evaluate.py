@@ -638,8 +638,15 @@ def run_iterative_shap_ablation(
     step = len(rows)
     while len(cur_names) > 2 and step <= max_steps:
         t_st = time.perf_counter()
+        # Use a depth-bounded (<=14) TreeSHAP ranking probe so deep trees on 50k rows never hang TreeExplainer,
+        # while still evaluating the exact unified best_rf_template at every ablation step.
+        shap_probe = clf
+        if getattr(clf, "max_depth", None) is None or int(clf.max_depth) > 14:
+            shap_probe = clone(best_rf_template)
+            shap_probe.set_params(max_depth=14, n_estimators=min(100, int(clf.n_estimators)))
+            shap_probe.fit(cur_X_tr, y_tr)
         shap_df, _, _ = compute_shap_for_rf(
-            clf, cur_X_te, cur_names, max_shap_samples=max_shap_samples, random_state=random_state, y_test=y_te
+            shap_probe, cur_X_te, cur_names, max_shap_samples=max_shap_samples, random_state=random_state, y_test=y_te
         )
         top_feat = str(shap_df.iloc[0]["Feature"])
         top_val = float(shap_df.iloc[0]["Mean_Abs_SHAP"])
@@ -1202,20 +1209,13 @@ def run_baselines_and_ablation(
 
     # 7. Fast Supervised Baselines
     n_nys = min(200 if fast_mode else 300, data.X_train_scaled.shape[0])
-    gb_clf = (
-        HistGradientBoostingClassifier(random_state=random_state)
-        if fast_mode
-        else GradientBoostingClassifier(random_state=random_state)
-    )
-    mlp_clf = (
-        MLPClassifier(
-            hidden_layer_sizes=(64, 32), max_iter=150, early_stopping=True,
-            n_iter_no_change=5, random_state=random_state,
-        )
-        if fast_mode
-        else MLPClassifier(
-            hidden_layer_sizes=(64, 32), max_iter=400, early_stopping=True, random_state=random_state
-        )
+    gb_clf = HistGradientBoostingClassifier(random_state=random_state)
+    mlp_clf = MLPClassifier(
+        hidden_layer_sizes=(64, 32),
+        max_iter=150 if fast_mode else 200,
+        early_stopping=True,
+        n_iter_no_change=5,
+        random_state=random_state,
     )
     baselines = {
         "Logistic Regression": LogisticRegression(max_iter=1000, class_weight="balanced", random_state=random_state),
@@ -1400,20 +1400,13 @@ def run_stage4_5seed_cluster_bootstrap_v5(
             model_scores["Real Arpwatch"] = s_arp
 
         n_nys = min(200 if fast_mode else 300, prep.X_train_scaled.shape[0])
-        gb_est = (
-            HistGradientBoostingClassifier(random_state=seed)
-            if fast_mode
-            else GradientBoostingClassifier(random_state=seed)
-        )
-        mlp_est = (
-            MLPClassifier(
-                hidden_layer_sizes=(64, 32), max_iter=150, early_stopping=True,
-                n_iter_no_change=5, random_state=seed,
-            )
-            if fast_mode
-            else MLPClassifier(
-                hidden_layer_sizes=(64, 32), max_iter=400, early_stopping=True, random_state=seed
-            )
+        gb_est = HistGradientBoostingClassifier(random_state=seed)
+        mlp_est = MLPClassifier(
+            hidden_layer_sizes=(64, 32),
+            max_iter=150 if fast_mode else 200,
+            early_stopping=True,
+            n_iter_no_change=5,
+            random_state=seed,
         )
         comp_specs = [
             ("Coupled PCA(16) + RF", rf_base, prep.X_train_pca, prep.X_test_pca),
@@ -1638,9 +1631,7 @@ def run_stage4_5seed_cluster_bootstrap_v5(
         "stateful_features_included": has_stateful,
         "stateful_mode": "causal_full_stream_pre_split_(t-W,t]",
         "arpwatch_mode": "real_learned_binding_table_val_tuned",
-        "gradient_boosting_implementation": (
-            "HistGradientBoostingClassifier" if fast_mode else "GradientBoostingClassifier"
-        ),
+        "gradient_boosting_implementation": "HistGradientBoostingClassifier",
         "svm_implementation": f"Nystroem(kernel='rbf', n_components={200 if fast_mode else 300}) + LinearSVC",
         "seeds": list(seeds),
         "n_bootstrap": int(n_bootstrap),
