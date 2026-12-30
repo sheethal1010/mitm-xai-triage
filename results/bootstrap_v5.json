@@ -1,0 +1,4732 @@
+{
+  "System A": {
+    "system": "System A",
+    "run_mode": "full_deep",
+    "split_stage": "Stage 4: Stratified True-Distance eps=0.01 connected-component clusters",
+    "best_model_label": "Combined RF",
+    "stateful_features_included": true,
+    "stateful_mode": "causal_full_stream_pre_split_(t-W,t]",
+    "arpwatch_mode": "real_learned_binding_table_val_tuned",
+    "gradient_boosting_implementation": "HistGradientBoostingClassifier",
+    "svm_implementation": "Nystroem(kernel='rbf', n_components=300) + LinearSVC",
+    "seeds": [
+      42,
+      101,
+      202,
+      303,
+      404
+    ],
+    "n_bootstrap": 5000,
+    "p_resolution_floor": 0.0002,
+    "per_seed_stage4_summary": [
+      {
+        "seed": 42,
+        "n_train": 12650,
+        "n_test": 579,
+        "pi_train": 0.0959,
+        "pi_test": 0.0276,
+        "n_test_eps_clusters": 240,
+        "f1_trivial_all_pos": 0.0538,
+        "val_tuned_f1": {
+          "Combined RF": 0.7407,
+          "Stateful-Only RF": 0.5246,
+          "Stateless-Only RF": 0.7407,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 0.7407,
+          "Decision Tree": 0.7692,
+          "Gradient Boosting": 0.7692,
+          "MLP (Neural Net)": 0.7407,
+          "Nystroem+LinearSVC": 0.1131,
+          "Logistic Regression": 0.7407,
+          "Depth-1 Decision Stump": 0.6897
+        },
+        "pr_auc": {
+          "Combined RF": 0.9779,
+          "Stateful-Only RF": 0.3556,
+          "Stateless-Only RF": 0.9583,
+          "Real Arpwatch": 0.0276,
+          "Coupled PCA(16) + RF": 0.9779,
+          "Decision Tree": 0.6354,
+          "Gradient Boosting": 0.6354,
+          "MLP (Neural Net)": 0.6354,
+          "Nystroem+LinearSVC": 0.7039,
+          "Logistic Regression": 0.6354,
+          "Depth-1 Decision Stump": 0.4911
+        },
+        "normalized_lift": {
+          "Combined RF": 0.9773,
+          "Stateful-Only RF": 0.3372,
+          "Stateless-Only RF": 0.9571,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 0.9773,
+          "Decision Tree": 0.625,
+          "Gradient Boosting": 0.625,
+          "MLP (Neural Net)": 0.625,
+          "Nystroem+LinearSVC": 0.6955,
+          "Logistic Regression": 0.625,
+          "Depth-1 Decision Stump": 0.4767
+        },
+        "mcc": {
+          "Combined RF": 0.7483,
+          "Stateful-Only RF": 0.5807,
+          "Stateless-Only RF": 0.7483,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 0.7483,
+          "Decision Tree": 0.7864,
+          "Gradient Boosting": 0.7864,
+          "MLP (Neural Net)": 0.7483,
+          "Nystroem+LinearSVC": 0.1822,
+          "Logistic Regression": 0.7483,
+          "Depth-1 Decision Stump": 0.6856
+        }
+      },
+      {
+        "seed": 101,
+        "n_train": 12619,
+        "n_test": 610,
+        "pi_train": 0.0971,
+        "pi_test": 0.0066,
+        "n_test_eps_clusters": 240,
+        "f1_trivial_all_pos": 0.013,
+        "val_tuned_f1": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.2963,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 1.0,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.4706
+        },
+        "pr_auc": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.1739,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0066,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 1.0,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.3077
+        },
+        "normalized_lift": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.1685,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 1.0,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.3031
+        },
+        "mcc": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.4104,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 1.0,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.5506
+        }
+      },
+      {
+        "seed": 202,
+        "n_train": 12697,
+        "n_test": 532,
+        "pi_train": 0.0962,
+        "pi_test": 0.0132,
+        "n_test_eps_clusters": 240,
+        "f1_trivial_all_pos": 0.026,
+        "val_tuned_f1": {
+          "Combined RF": 0.7,
+          "Stateful-Only RF": 0.1795,
+          "Stateless-Only RF": 0.7368,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 0.7368,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 1.0,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.7
+        },
+        "pr_auc": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.25,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0132,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 1.0,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.5385
+        },
+        "normalized_lift": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.24,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 1.0,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.5323
+        },
+        "mcc": {
+          "Combined RF": 0.7296,
+          "Stateful-Only RF": 0.2942,
+          "Stateless-Only RF": 0.7601,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 0.7601,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 1.0,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.7296
+        }
+      },
+      {
+        "seed": 303,
+        "n_train": 12712,
+        "n_test": 517,
+        "pi_train": 0.0966,
+        "pi_test": 0.0019,
+        "n_test_eps_clusters": 240,
+        "f1_trivial_all_pos": 0.0039,
+        "val_tuned_f1": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.0606,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 0.125,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.5
+        },
+        "pr_auc": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.05,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0019,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 1.0,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.3333
+        },
+        "normalized_lift": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.0482,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 1.0,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.332
+        },
+        "mcc": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.1714,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 0.2547,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.5762
+        }
+      },
+      {
+        "seed": 404,
+        "n_train": 12644,
+        "n_test": 585,
+        "pi_train": 0.0944,
+        "pi_test": 0.0598,
+        "n_test_eps_clusters": 239,
+        "f1_trivial_all_pos": 0.1129,
+        "val_tuned_f1": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.6422,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 0.7778,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.9859
+        },
+        "pr_auc": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.5932,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0598,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 1.0,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.9722
+        },
+        "normalized_lift": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.5673,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 1.0,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.9705
+        },
+        "mcc": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.6629,
+          "Stateless-Only RF": 1.0,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 1.0,
+          "Decision Tree": 1.0,
+          "Gradient Boosting": 1.0,
+          "MLP (Neural Net)": 1.0,
+          "Nystroem+LinearSVC": 0.7831,
+          "Logistic Regression": 1.0,
+          "Depth-1 Decision Stump": 0.9851
+        }
+      }
+    ],
+    "pr_auc_comparisons": {
+      "Combined RF__vs__Stateless-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.9956,
+        "mean_b": 0.9917,
+        "mean_delta": 0.0039,
+        "delta_95ci": [
+          0.0,
+          0.0381
+        ],
+        "effect_size_cohens_d": 0.4472,
+        "p_raw": 1.0,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 1.000000",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Real Arpwatch": {
+        "model_a": "Combined RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.9956,
+        "mean_b": 0.0218,
+        "mean_delta": 0.9738,
+        "delta_95ci": [
+          0.3935,
+          0.9881
+        ],
+        "effect_size_cohens_d": 36.625,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Stateful-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateful-Only RF",
+        "mean_a": 0.9956,
+        "mean_b": 0.2845,
+        "mean_delta": 0.7111,
+        "delta_95ci": [
+          0.2814,
+          0.8195
+        ],
+        "effect_size_cohens_d": 3.4261,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateful-Only RF__vs__Stateless-Only RF": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.2845,
+        "mean_b": 0.9917,
+        "mean_delta": -0.7071,
+        "delta_95ci": [
+          -0.8135,
+          -0.2742
+        ],
+        "effect_size_cohens_d": -3.3704,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateful-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.2845,
+        "mean_b": 0.0218,
+        "mean_delta": 0.2627,
+        "delta_95ci": [
+          0.0752,
+          0.3553
+        ],
+        "effect_size_cohens_d": 1.4388,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateless-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.9917,
+        "mean_b": 0.0218,
+        "mean_delta": 0.9698,
+        "delta_95ci": [
+          0.3917,
+          0.9861
+        ],
+        "effect_size_cohens_d": 30.4602,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Combined RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.9956,
+        "mean_b": 0.9956,
+        "mean_delta": 0.0,
+        "delta_95ci": [
+          0.0,
+          0.0
+        ],
+        "effect_size_cohens_d": 0.0,
+        "p_raw": 1.0,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 1.000000",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Decision Tree": {
+        "model_a": "Combined RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.9956,
+        "mean_b": 0.9271,
+        "mean_delta": 0.0685,
+        "delta_95ci": [
+          0.0,
+          0.1979
+        ],
+        "effect_size_cohens_d": 0.4472,
+        "p_raw": 0.753649,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.753649",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Gradient Boosting": {
+        "model_a": "Combined RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.9956,
+        "mean_b": 0.9271,
+        "mean_delta": 0.0685,
+        "delta_95ci": [
+          0.0,
+          0.1979
+        ],
+        "effect_size_cohens_d": 0.4472,
+        "p_raw": 0.753649,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.753649",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__MLP (Neural Net)": {
+        "model_a": "Combined RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.9956,
+        "mean_b": 0.9271,
+        "mean_delta": 0.0685,
+        "delta_95ci": [
+          0.0,
+          0.3278
+        ],
+        "effect_size_cohens_d": 0.4472,
+        "p_raw": 0.333333,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.333333",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Combined RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.9956,
+        "mean_b": 0.9408,
+        "mean_delta": 0.0548,
+        "delta_95ci": [
+          0.0,
+          0.3046
+        ],
+        "effect_size_cohens_d": 0.4472,
+        "p_raw": 0.454109,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.454109",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Logistic Regression": {
+        "model_a": "Combined RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.9956,
+        "mean_b": 0.9271,
+        "mean_delta": 0.0685,
+        "delta_95ci": [
+          0.0,
+          0.3364
+        ],
+        "effect_size_cohens_d": 0.4472,
+        "p_raw": 0.19856,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.198560",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Combined RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.9956,
+        "mean_b": 0.5286,
+        "mean_delta": 0.467,
+        "delta_95ci": [
+          0.1047,
+          0.5856
+        ],
+        "effect_size_cohens_d": 1.7528,
+        "p_raw": 0.001,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.001000",
+        "p_holm": 0.007998,
+        "significant_holm_0.05": true
+      }
+    },
+    "mcc_comparisons": {
+      "Combined RF__vs__Stateless-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.8956,
+        "mean_b": 0.9017,
+        "mean_delta": -0.0061,
+        "delta_95ci": [
+          -0.0371,
+          0.0
+        ],
+        "effect_size_cohens_d": -0.4472,
+        "p_raw": 0.927614,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.927614",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Real Arpwatch": {
+        "model_a": "Combined RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.8956,
+        "mean_b": 0.0,
+        "mean_delta": 0.8956,
+        "delta_95ci": [
+          0.3388,
+          0.9758
+        ],
+        "effect_size_cohens_d": 6.257,
+        "p_raw": 0.0006,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.000600",
+        "p_holm": 0.007199,
+        "significant_holm_0.05": true
+      },
+      "Combined RF__vs__Stateful-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateful-Only RF",
+        "mean_a": 0.8956,
+        "mean_b": 0.4239,
+        "mean_delta": 0.4716,
+        "delta_95ci": [
+          0.0976,
+          0.5893
+        ],
+        "effect_size_cohens_d": 1.8746,
+        "p_raw": 0.005799,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.005799",
+        "p_holm": 0.057988,
+        "significant_holm_0.05": false
+      },
+      "Stateful-Only RF__vs__Stateless-Only RF": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.4239,
+        "mean_b": 0.9017,
+        "mean_delta": -0.4778,
+        "delta_95ci": [
+          -0.597,
+          -0.0987
+        ],
+        "effect_size_cohens_d": -1.9044,
+        "p_raw": 0.005799,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.005799",
+        "p_holm": 0.057988,
+        "significant_holm_0.05": false
+      },
+      "Stateful-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.4239,
+        "mean_b": 0.0,
+        "mean_delta": 0.4239,
+        "delta_95ci": [
+          0.1617,
+          0.5049
+        ],
+        "effect_size_cohens_d": 2.1035,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateless-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.9017,
+        "mean_b": 0.0,
+        "mean_delta": 0.9017,
+        "delta_95ci": [
+          0.3434,
+          0.9905
+        ],
+        "effect_size_cohens_d": 6.6948,
+        "p_raw": 0.0006,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.000600",
+        "p_holm": 0.007199,
+        "significant_holm_0.05": true
+      },
+      "Combined RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Combined RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.8956,
+        "mean_b": 0.9497,
+        "mean_delta": -0.0541,
+        "delta_95ci": [
+          -0.1223,
+          0.0
+        ],
+        "effect_size_cohens_d": -0.4472,
+        "p_raw": 0.512098,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.512098",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Decision Tree": {
+        "model_a": "Combined RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.8956,
+        "mean_b": 0.9573,
+        "mean_delta": -0.0617,
+        "delta_95ci": [
+          -0.125,
+          0.0
+        ],
+        "effect_size_cohens_d": -0.5236,
+        "p_raw": 0.233753,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.233753",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Gradient Boosting": {
+        "model_a": "Combined RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.8956,
+        "mean_b": 0.9093,
+        "mean_delta": -0.0137,
+        "delta_95ci": [
+          -0.0467,
+          0.0
+        ],
+        "effect_size_cohens_d": -0.723,
+        "p_raw": 0.424115,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.424115",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__MLP (Neural Net)": {
+        "model_a": "Combined RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.8956,
+        "mean_b": 0.9497,
+        "mean_delta": -0.0541,
+        "delta_95ci": [
+          -0.1223,
+          0.0
+        ],
+        "effect_size_cohens_d": -0.4472,
+        "p_raw": 0.512098,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.512098",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Combined RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.8956,
+        "mean_b": 0.644,
+        "mean_delta": 0.2516,
+        "delta_95ci": [
+          -0.0638,
+          0.3954
+        ],
+        "effect_size_cohens_d": 0.6103,
+        "p_raw": 0.176565,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.176565",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Logistic Regression": {
+        "model_a": "Combined RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.8956,
+        "mean_b": 0.9497,
+        "mean_delta": -0.0541,
+        "delta_95ci": [
+          -0.1223,
+          0.0
+        ],
+        "effect_size_cohens_d": -0.4472,
+        "p_raw": 0.512098,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.512098",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Combined RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.8956,
+        "mean_b": 0.7054,
+        "mean_delta": 0.1902,
+        "delta_95ci": [
+          0.0036,
+          0.2531
+        ],
+        "effect_size_cohens_d": 0.8401,
+        "p_raw": 0.016997,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.016997",
+        "p_holm": 0.135973,
+        "significant_holm_0.05": false
+      }
+    },
+    "val_tuned_f1_comparisons": {
+      "Combined RF__vs__Stateless-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.8881,
+        "mean_b": 0.8955,
+        "mean_delta": -0.0074,
+        "delta_95ci": [
+          -0.04,
+          0.0
+        ],
+        "effect_size_cohens_d": -0.4472,
+        "p_raw": 0.927614,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.927614",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Real Arpwatch": {
+        "model_a": "Combined RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.8881,
+        "mean_b": 0.0,
+        "mean_delta": 0.8881,
+        "delta_95ci": [
+          0.3333,
+          0.9754
+        ],
+        "effect_size_cohens_d": 5.7734,
+        "p_raw": 0.0006,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.000600",
+        "p_holm": 0.007199,
+        "significant_holm_0.05": true
+      },
+      "Combined RF__vs__Stateful-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateful-Only RF",
+        "mean_a": 0.8881,
+        "mean_b": 0.3406,
+        "mean_delta": 0.5475,
+        "delta_95ci": [
+          0.129,
+          0.6793
+        ],
+        "effect_size_cohens_d": 1.9223,
+        "p_raw": 0.004199,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.004199",
+        "p_holm": 0.037992,
+        "significant_holm_0.05": true
+      },
+      "Stateful-Only RF__vs__Stateless-Only RF": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.3406,
+        "mean_b": 0.8955,
+        "mean_delta": -0.5549,
+        "delta_95ci": [
+          -0.6908,
+          -0.1344
+        ],
+        "effect_size_cohens_d": -1.9509,
+        "p_raw": 0.003799,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.003799",
+        "p_holm": 0.037992,
+        "significant_holm_0.05": true
+      },
+      "Stateful-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.3406,
+        "mean_b": 0.0,
+        "mean_delta": 0.3406,
+        "delta_95ci": [
+          0.1008,
+          0.4435
+        ],
+        "effect_size_cohens_d": 1.4171,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateless-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.8955,
+        "mean_b": 0.0,
+        "mean_delta": 0.8955,
+        "delta_95ci": [
+          0.3412,
+          0.9905
+        ],
+        "effect_size_cohens_d": 6.259,
+        "p_raw": 0.0006,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.000600",
+        "p_holm": 0.007199,
+        "significant_holm_0.05": true
+      },
+      "Combined RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Combined RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.8881,
+        "mean_b": 0.9481,
+        "mean_delta": -0.06,
+        "delta_95ci": [
+          -0.1467,
+          0.0
+        ],
+        "effect_size_cohens_d": -0.4472,
+        "p_raw": 0.512098,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.512098",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Decision Tree": {
+        "model_a": "Combined RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.8881,
+        "mean_b": 0.9538,
+        "mean_delta": -0.0657,
+        "delta_95ci": [
+          -0.1467,
+          0.0
+        ],
+        "effect_size_cohens_d": -0.4994,
+        "p_raw": 0.312937,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.312937",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Gradient Boosting": {
+        "model_a": "Combined RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.8881,
+        "mean_b": 0.9012,
+        "mean_delta": -0.0131,
+        "delta_95ci": [
+          -0.0495,
+          0.0
+        ],
+        "effect_size_cohens_d": -0.7205,
+        "p_raw": 0.560488,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.560488",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__MLP (Neural Net)": {
+        "model_a": "Combined RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.8881,
+        "mean_b": 0.9481,
+        "mean_delta": -0.06,
+        "delta_95ci": [
+          -0.1467,
+          0.0
+        ],
+        "effect_size_cohens_d": -0.4472,
+        "p_raw": 0.512098,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.512098",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Combined RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.8881,
+        "mean_b": 0.6032,
+        "mean_delta": 0.285,
+        "delta_95ci": [
+          -0.0636,
+          0.4508
+        ],
+        "effect_size_cohens_d": 0.6032,
+        "p_raw": 0.165367,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.165367",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Logistic Regression": {
+        "model_a": "Combined RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.8881,
+        "mean_b": 0.9481,
+        "mean_delta": -0.06,
+        "delta_95ci": [
+          -0.1467,
+          0.0
+        ],
+        "effect_size_cohens_d": -0.4472,
+        "p_raw": 0.512098,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.512098",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Combined RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.8881,
+        "mean_b": 0.6692,
+        "mean_delta": 0.2189,
+        "delta_95ci": [
+          0.0029,
+          0.2967
+        ],
+        "effect_size_cohens_d": 0.8082,
+        "p_raw": 0.033393,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.033393",
+        "p_holm": 0.267147,
+        "significant_holm_0.05": false
+      }
+    }
+  },
+  "System B": {
+    "system": "System B",
+    "run_mode": "full_deep",
+    "split_stage": "Stage 4: Stratified True-Distance eps=0.01 connected-component clusters",
+    "best_model_label": "Combined RF",
+    "stateful_features_included": true,
+    "stateful_mode": "causal_full_stream_pre_split_(t-W,t]",
+    "arpwatch_mode": "real_learned_binding_table_val_tuned",
+    "gradient_boosting_implementation": "HistGradientBoostingClassifier",
+    "svm_implementation": "Nystroem(kernel='rbf', n_components=300) + LinearSVC",
+    "seeds": [
+      42,
+      101,
+      202,
+      303,
+      404
+    ],
+    "n_bootstrap": 5000,
+    "p_resolution_floor": 0.0002,
+    "per_seed_stage4_summary": [
+      {
+        "seed": 42,
+        "n_train": 57222,
+        "n_test": 12026,
+        "pi_train": 0.5503,
+        "pi_test": 0.2453,
+        "n_test_eps_clusters": 3443,
+        "f1_trivial_all_pos": 0.394,
+        "val_tuned_f1": {
+          "Combined RF": 0.8694,
+          "Stateful-Only RF": 0.8161,
+          "Stateless-Only RF": 0.7593,
+          "Real Arpwatch": 0.394,
+          "Coupled PCA(16) + RF": 0.7051,
+          "Decision Tree": 0.6344,
+          "Gradient Boosting": 0.6491,
+          "MLP (Neural Net)": 0.6838,
+          "Nystroem+LinearSVC": 0.6353,
+          "Logistic Regression": 0.5174,
+          "Depth-1 Decision Stump": 0.394
+        },
+        "pr_auc": {
+          "Combined RF": 0.9298,
+          "Stateful-Only RF": 0.8998,
+          "Stateless-Only RF": 0.8528,
+          "Real Arpwatch": 0.4015,
+          "Coupled PCA(16) + RF": 0.7668,
+          "Decision Tree": 0.6642,
+          "Gradient Boosting": 0.7882,
+          "MLP (Neural Net)": 0.7976,
+          "Nystroem+LinearSVC": 0.74,
+          "Logistic Regression": 0.6597,
+          "Depth-1 Decision Stump": 0.3989
+        },
+        "normalized_lift": {
+          "Combined RF": 0.907,
+          "Stateful-Only RF": 0.8673,
+          "Stateless-Only RF": 0.8049,
+          "Real Arpwatch": 0.2069,
+          "Coupled PCA(16) + RF": 0.691,
+          "Decision Tree": 0.555,
+          "Gradient Boosting": 0.7193,
+          "MLP (Neural Net)": 0.7319,
+          "Nystroem+LinearSVC": 0.6556,
+          "Logistic Regression": 0.5491,
+          "Depth-1 Decision Stump": 0.2036
+        },
+        "mcc": {
+          "Combined RF": 0.8295,
+          "Stateful-Only RF": 0.7607,
+          "Stateless-Only RF": 0.678,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 0.624,
+          "Decision Tree": 0.579,
+          "Gradient Boosting": 0.6091,
+          "MLP (Neural Net)": 0.634,
+          "Nystroem+LinearSVC": 0.5031,
+          "Logistic Regression": 0.3425,
+          "Depth-1 Decision Stump": 0.0
+        }
+      },
+      {
+        "seed": 101,
+        "n_train": 53933,
+        "n_test": 15315,
+        "pi_train": 0.5467,
+        "pi_test": 0.3237,
+        "n_test_eps_clusters": 3437,
+        "f1_trivial_all_pos": 0.489,
+        "val_tuned_f1": {
+          "Combined RF": 0.5894,
+          "Stateful-Only RF": 0.901,
+          "Stateless-Only RF": 0.5716,
+          "Real Arpwatch": 0.4174,
+          "Coupled PCA(16) + RF": 0.2005,
+          "Decision Tree": 0.5088,
+          "Gradient Boosting": 0.5245,
+          "MLP (Neural Net)": 0.4988,
+          "Nystroem+LinearSVC": 0.4723,
+          "Logistic Regression": 0.4608,
+          "Depth-1 Decision Stump": 0.6763
+        },
+        "pr_auc": {
+          "Combined RF": 0.8202,
+          "Stateful-Only RF": 0.9588,
+          "Stateless-Only RF": 0.7374,
+          "Real Arpwatch": 0.4428,
+          "Coupled PCA(16) + RF": 0.6363,
+          "Decision Tree": 0.5318,
+          "Gradient Boosting": 0.6331,
+          "MLP (Neural Net)": 0.5903,
+          "Nystroem+LinearSVC": 0.5243,
+          "Logistic Regression": 0.5321,
+          "Depth-1 Decision Stump": 0.5466
+        },
+        "normalized_lift": {
+          "Combined RF": 0.7342,
+          "Stateful-Only RF": 0.9391,
+          "Stateless-Only RF": 0.6117,
+          "Real Arpwatch": 0.1761,
+          "Coupled PCA(16) + RF": 0.4622,
+          "Decision Tree": 0.3078,
+          "Gradient Boosting": 0.4574,
+          "MLP (Neural Net)": 0.3942,
+          "Nystroem+LinearSVC": 0.2967,
+          "Logistic Regression": 0.3082,
+          "Depth-1 Decision Stump": 0.3297
+        },
+        "mcc": {
+          "Combined RF": 0.4991,
+          "Stateful-Only RF": 0.8548,
+          "Stateless-Only RF": 0.4707,
+          "Real Arpwatch": 0.2079,
+          "Coupled PCA(16) + RF": 0.2193,
+          "Decision Tree": 0.4106,
+          "Gradient Boosting": 0.3991,
+          "MLP (Neural Net)": 0.344,
+          "Nystroem+LinearSVC": 0.3694,
+          "Logistic Regression": 0.3518,
+          "Depth-1 Decision Stump": 0.5067
+        }
+      },
+      {
+        "seed": 202,
+        "n_train": 51375,
+        "n_test": 17873,
+        "pi_train": 0.4945,
+        "pi_test": 0.5055,
+        "n_test_eps_clusters": 3448,
+        "f1_trivial_all_pos": 0.6715,
+        "val_tuned_f1": {
+          "Combined RF": 0.7958,
+          "Stateful-Only RF": 0.934,
+          "Stateless-Only RF": 0.4332,
+          "Real Arpwatch": 0.2757,
+          "Coupled PCA(16) + RF": 0.6272,
+          "Decision Tree": 0.75,
+          "Gradient Boosting": 0.7822,
+          "MLP (Neural Net)": 0.3877,
+          "Nystroem+LinearSVC": 0.3865,
+          "Logistic Regression": 0.3588,
+          "Depth-1 Decision Stump": 0.3373
+        },
+        "pr_auc": {
+          "Combined RF": 0.8528,
+          "Stateful-Only RF": 0.9763,
+          "Stateless-Only RF": 0.805,
+          "Real Arpwatch": 0.4968,
+          "Coupled PCA(16) + RF": 0.7267,
+          "Decision Tree": 0.7851,
+          "Gradient Boosting": 0.8158,
+          "MLP (Neural Net)": 0.7206,
+          "Nystroem+LinearSVC": 0.7211,
+          "Logistic Regression": 0.6124,
+          "Depth-1 Decision Stump": 0.5167
+        },
+        "normalized_lift": {
+          "Combined RF": 0.7024,
+          "Stateful-Only RF": 0.9522,
+          "Stateless-Only RF": 0.6058,
+          "Real Arpwatch": -0.0174,
+          "Coupled PCA(16) + RF": 0.4475,
+          "Decision Tree": 0.5654,
+          "Gradient Boosting": 0.6276,
+          "MLP (Neural Net)": 0.4351,
+          "Nystroem+LinearSVC": 0.4361,
+          "Logistic Regression": 0.2162,
+          "Depth-1 Decision Stump": 0.0227
+        },
+        "mcc": {
+          "Combined RF": 0.6211,
+          "Stateful-Only RF": 0.8696,
+          "Stateless-Only RF": 0.2485,
+          "Real Arpwatch": -0.0926,
+          "Coupled PCA(16) + RF": 0.3289,
+          "Decision Tree": 0.5433,
+          "Gradient Boosting": 0.6181,
+          "MLP (Neural Net)": 0.1649,
+          "Nystroem+LinearSVC": 0.1592,
+          "Logistic Regression": 0.1385,
+          "Depth-1 Decision Stump": 0.0495
+        }
+      },
+      {
+        "seed": 303,
+        "n_train": 58798,
+        "n_test": 10450,
+        "pi_train": 0.5357,
+        "pi_test": 0.2814,
+        "n_test_eps_clusters": 3449,
+        "f1_trivial_all_pos": 0.4393,
+        "val_tuned_f1": {
+          "Combined RF": 0.6411,
+          "Stateful-Only RF": 0.8266,
+          "Stateless-Only RF": 0.3942,
+          "Real Arpwatch": 0.4393,
+          "Coupled PCA(16) + RF": 0.3309,
+          "Decision Tree": 0.3283,
+          "Gradient Boosting": 0.6413,
+          "MLP (Neural Net)": 0.5256,
+          "Nystroem+LinearSVC": 0.672,
+          "Logistic Regression": 0.6213,
+          "Depth-1 Decision Stump": 0.6165
+        },
+        "pr_auc": {
+          "Combined RF": 0.7373,
+          "Stateful-Only RF": 0.879,
+          "Stateless-Only RF": 0.5315,
+          "Real Arpwatch": 0.2627,
+          "Coupled PCA(16) + RF": 0.4219,
+          "Decision Tree": 0.3452,
+          "Gradient Boosting": 0.7302,
+          "MLP (Neural Net)": 0.4847,
+          "Nystroem+LinearSVC": 0.5576,
+          "Logistic Regression": 0.6887,
+          "Depth-1 Decision Stump": 0.4849
+        },
+        "normalized_lift": {
+          "Combined RF": 0.6343,
+          "Stateful-Only RF": 0.8316,
+          "Stateless-Only RF": 0.348,
+          "Real Arpwatch": -0.026,
+          "Coupled PCA(16) + RF": 0.1955,
+          "Decision Tree": 0.0887,
+          "Gradient Boosting": 0.6246,
+          "MLP (Neural Net)": 0.2829,
+          "Nystroem+LinearSVC": 0.3843,
+          "Logistic Regression": 0.5668,
+          "Depth-1 Decision Stump": 0.2832
+        },
+        "mcc": {
+          "Combined RF": 0.5277,
+          "Stateful-Only RF": 0.7608,
+          "Stateless-Only RF": 0.1883,
+          "Real Arpwatch": 0.0,
+          "Coupled PCA(16) + RF": 0.0366,
+          "Decision Tree": 0.1021,
+          "Gradient Boosting": 0.4996,
+          "MLP (Neural Net)": 0.31,
+          "Nystroem+LinearSVC": 0.5342,
+          "Logistic Regression": 0.4492,
+          "Depth-1 Decision Stump": 0.4626
+        }
+      },
+      {
+        "seed": 404,
+        "n_train": 48080,
+        "n_test": 21168,
+        "pi_train": 0.4552,
+        "pi_test": 0.5932,
+        "n_test_eps_clusters": 3454,
+        "f1_trivial_all_pos": 0.7446,
+        "val_tuned_f1": {
+          "Combined RF": 0.7835,
+          "Stateful-Only RF": 0.9338,
+          "Stateless-Only RF": 0.6965,
+          "Real Arpwatch": 0.8946,
+          "Coupled PCA(16) + RF": 0.9147,
+          "Decision Tree": 0.5712,
+          "Gradient Boosting": 0.9101,
+          "MLP (Neural Net)": 0.931,
+          "Nystroem+LinearSVC": 0.9194,
+          "Logistic Regression": 0.051,
+          "Depth-1 Decision Stump": 0.8688
+        },
+        "pr_auc": {
+          "Combined RF": 0.9503,
+          "Stateful-Only RF": 0.9863,
+          "Stateless-Only RF": 0.9382,
+          "Real Arpwatch": 0.9209,
+          "Coupled PCA(16) + RF": 0.9855,
+          "Decision Tree": 0.7654,
+          "Gradient Boosting": 0.8951,
+          "MLP (Neural Net)": 0.9188,
+          "Nystroem+LinearSVC": 0.9154,
+          "Logistic Regression": 0.7937,
+          "Depth-1 Decision Stump": 0.8274
+        },
+        "normalized_lift": {
+          "Combined RF": 0.8777,
+          "Stateful-Only RF": 0.9664,
+          "Stateless-Only RF": 0.848,
+          "Real Arpwatch": 0.8055,
+          "Coupled PCA(16) + RF": 0.9645,
+          "Decision Tree": 0.4233,
+          "Gradient Boosting": 0.7422,
+          "MLP (Neural Net)": 0.8004,
+          "Nystroem+LinearSVC": 0.7922,
+          "Logistic Regression": 0.4928,
+          "Depth-1 Decision Stump": 0.5757
+        },
+        "mcc": {
+          "Combined RF": 0.6174,
+          "Stateful-Only RF": 0.8525,
+          "Stateless-Only RF": 0.5154,
+          "Real Arpwatch": 0.7341,
+          "Coupled PCA(16) + RF": 0.7808,
+          "Decision Tree": 0.2807,
+          "Gradient Boosting": 0.7691,
+          "MLP (Neural Net)": 0.8272,
+          "Nystroem+LinearSVC": 0.8036,
+          "Logistic Regression": -0.1706,
+          "Depth-1 Decision Stump": 0.6729
+        }
+      }
+    ],
+    "pr_auc_comparisons": {
+      "Combined RF__vs__Stateless-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.8581,
+        "mean_b": 0.773,
+        "mean_delta": 0.0851,
+        "delta_95ci": [
+          0.0462,
+          0.1514
+        ],
+        "effect_size_cohens_d": 1.1648,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Real Arpwatch": {
+        "model_a": "Combined RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.8581,
+        "mean_b": 0.5049,
+        "mean_delta": 0.3531,
+        "delta_95ci": [
+          0.2671,
+          0.5723
+        ],
+        "effect_size_cohens_d": 1.8185,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Stateful-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateful-Only RF",
+        "mean_a": 0.8581,
+        "mean_b": 0.9401,
+        "mean_delta": -0.082,
+        "delta_95ci": [
+          -0.0961,
+          -0.0047
+        ],
+        "effect_size_cohens_d": -1.0782,
+        "p_raw": 0.038192,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.038192",
+        "p_holm": 0.038192,
+        "significant_holm_0.05": true
+      },
+      "Stateful-Only RF__vs__Stateless-Only RF": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.9401,
+        "mean_b": 0.773,
+        "mean_delta": 0.1671,
+        "delta_95ci": [
+          0.0817,
+          0.2175
+        ],
+        "effect_size_cohens_d": 1.3204,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateful-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.9401,
+        "mean_b": 0.5049,
+        "mean_delta": 0.4351,
+        "delta_95ci": [
+          0.3367,
+          0.6104
+        ],
+        "effect_size_cohens_d": 2.0401,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateless-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.773,
+        "mean_b": 0.5049,
+        "mean_delta": 0.268,
+        "delta_95ci": [
+          0.203,
+          0.4425
+        ],
+        "effect_size_cohens_d": 1.7056,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Combined RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.8581,
+        "mean_b": 0.7075,
+        "mean_delta": 0.1506,
+        "delta_95ci": [
+          0.0889,
+          0.2433
+        ],
+        "effect_size_cohens_d": 1.1949,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Decision Tree": {
+        "model_a": "Combined RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.8581,
+        "mean_b": 0.6183,
+        "mean_delta": 0.2397,
+        "delta_95ci": [
+          0.1629,
+          0.3785
+        ],
+        "effect_size_cohens_d": 1.9767,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Gradient Boosting": {
+        "model_a": "Combined RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.8581,
+        "mean_b": 0.7725,
+        "mean_delta": 0.0856,
+        "delta_95ci": [
+          0.0235,
+          0.1715
+        ],
+        "effect_size_cohens_d": 1.1307,
+        "p_raw": 0.008198,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.008198",
+        "p_holm": 0.016397,
+        "significant_holm_0.05": true
+      },
+      "Combined RF__vs__MLP (Neural Net)": {
+        "model_a": "Combined RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.8581,
+        "mean_b": 0.7024,
+        "mean_delta": 0.1557,
+        "delta_95ci": [
+          0.0996,
+          0.2674
+        ],
+        "effect_size_cohens_d": 1.7559,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Combined RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.8581,
+        "mean_b": 0.6917,
+        "mean_delta": 0.1664,
+        "delta_95ci": [
+          0.107,
+          0.339
+        ],
+        "effect_size_cohens_d": 1.7532,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Logistic Regression": {
+        "model_a": "Combined RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.8581,
+        "mean_b": 0.6573,
+        "mean_delta": 0.2008,
+        "delta_95ci": [
+          0.1168,
+          0.3951
+        ],
+        "effect_size_cohens_d": 2.0296,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Combined RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.8581,
+        "mean_b": 0.5549,
+        "mean_delta": 0.3032,
+        "delta_95ci": [
+          0.2283,
+          0.5276
+        ],
+        "effect_size_cohens_d": 2.0335,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      }
+    },
+    "mcc_comparisons": {
+      "Combined RF__vs__Stateless-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.619,
+        "mean_b": 0.4202,
+        "mean_delta": 0.1988,
+        "delta_95ci": [
+          0.0755,
+          0.3166
+        ],
+        "effect_size_cohens_d": 1.3211,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Real Arpwatch": {
+        "model_a": "Combined RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.619,
+        "mean_b": 0.1699,
+        "mean_delta": 0.4491,
+        "delta_95ci": [
+          0.3192,
+          0.6954
+        ],
+        "effect_size_cohens_d": 1.1939,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Stateful-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateful-Only RF",
+        "mean_a": 0.619,
+        "mean_b": 0.8197,
+        "mean_delta": -0.2007,
+        "delta_95ci": [
+          -0.3093,
+          -0.0289
+        ],
+        "effect_size_cohens_d": -1.2618,
+        "p_raw": 0.013797,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.013797",
+        "p_holm": 0.045591,
+        "significant_holm_0.05": true
+      },
+      "Stateful-Only RF__vs__Stateless-Only RF": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.8197,
+        "mean_b": 0.4202,
+        "mean_delta": 0.3995,
+        "delta_95ci": [
+          0.2008,
+          0.5005
+        ],
+        "effect_size_cohens_d": 1.8652,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateful-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.8197,
+        "mean_b": 0.1699,
+        "mean_delta": 0.6498,
+        "delta_95ci": [
+          0.5111,
+          0.8247
+        ],
+        "effect_size_cohens_d": 2.0432,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateless-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.4202,
+        "mean_b": 0.1699,
+        "mean_delta": 0.2503,
+        "delta_95ci": [
+          0.1706,
+          0.4609
+        ],
+        "effect_size_cohens_d": 0.777,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Combined RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.619,
+        "mean_b": 0.3979,
+        "mean_delta": 0.221,
+        "delta_95ci": [
+          0.0123,
+          0.4369
+        ],
+        "effect_size_cohens_d": 0.9228,
+        "p_raw": 0.033393,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.033393",
+        "p_holm": 0.066787,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Decision Tree": {
+        "model_a": "Combined RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.619,
+        "mean_b": 0.3831,
+        "mean_delta": 0.2358,
+        "delta_95ci": [
+          0.1587,
+          0.3598
+        ],
+        "effect_size_cohens_d": 1.5463,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Gradient Boosting": {
+        "model_a": "Combined RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.619,
+        "mean_b": 0.579,
+        "mean_delta": 0.04,
+        "delta_95ci": [
+          -0.0639,
+          0.2166
+        ],
+        "effect_size_cohens_d": 0.2932,
+        "p_raw": 0.372126,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.372126",
+        "p_holm": 0.372126,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__MLP (Neural Net)": {
+        "model_a": "Combined RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.619,
+        "mean_b": 0.456,
+        "mean_delta": 0.1629,
+        "delta_95ci": [
+          0.0534,
+          0.3573
+        ],
+        "effect_size_cohens_d": 0.6809,
+        "p_raw": 0.0014,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.001400",
+        "p_holm": 0.006999,
+        "significant_holm_0.05": true
+      },
+      "Combined RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Combined RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.619,
+        "mean_b": 0.4739,
+        "mean_delta": 0.1451,
+        "delta_95ci": [
+          0.0314,
+          0.39
+        ],
+        "effect_size_cohens_d": 0.5623,
+        "p_raw": 0.011398,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.011398",
+        "p_holm": 0.045591,
+        "significant_holm_0.05": true
+      },
+      "Combined RF__vs__Logistic Regression": {
+        "model_a": "Combined RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.619,
+        "mean_b": 0.2223,
+        "mean_delta": 0.3967,
+        "delta_95ci": [
+          0.2685,
+          0.5349
+        ],
+        "effect_size_cohens_d": 1.3767,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Combined RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.619,
+        "mean_b": 0.3383,
+        "mean_delta": 0.2806,
+        "delta_95ci": [
+          0.133,
+          0.6344
+        ],
+        "effect_size_cohens_d": 0.708,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      }
+    },
+    "val_tuned_f1_comparisons": {
+      "Combined RF__vs__Stateless-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.7358,
+        "mean_b": 0.5709,
+        "mean_delta": 0.1648,
+        "delta_95ci": [
+          0.0543,
+          0.2679
+        ],
+        "effect_size_cohens_d": 1.1918,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Real Arpwatch": {
+        "model_a": "Combined RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.7358,
+        "mean_b": 0.4842,
+        "mean_delta": 0.2516,
+        "delta_95ci": [
+          0.1532,
+          0.4564
+        ],
+        "effect_size_cohens_d": 0.982,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Stateful-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateful-Only RF",
+        "mean_a": 0.7358,
+        "mean_b": 0.8823,
+        "mean_delta": -0.1465,
+        "delta_95ci": [
+          -0.2603,
+          -0.0184
+        ],
+        "effect_size_cohens_d": -1.1172,
+        "p_raw": 0.016597,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.016597",
+        "p_holm": 0.068986,
+        "significant_holm_0.05": false
+      },
+      "Stateful-Only RF__vs__Stateless-Only RF": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.8823,
+        "mean_b": 0.5709,
+        "mean_delta": 0.3113,
+        "delta_95ci": [
+          0.1512,
+          0.4258
+        ],
+        "effect_size_cohens_d": 1.7889,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateful-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.8823,
+        "mean_b": 0.4842,
+        "mean_delta": 0.3981,
+        "delta_95ci": [
+          0.2934,
+          0.5684
+        ],
+        "effect_size_cohens_d": 1.7605,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateless-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.5709,
+        "mean_b": 0.4842,
+        "mean_delta": 0.0867,
+        "delta_95ci": [
+          0.0274,
+          0.2732
+        ],
+        "effect_size_cohens_d": 0.4026,
+        "p_raw": 0.004599,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.004599",
+        "p_holm": 0.027594,
+        "significant_holm_0.05": true
+      },
+      "Combined RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Combined RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.7358,
+        "mean_b": 0.5557,
+        "mean_delta": 0.1801,
+        "delta_95ci": [
+          0.0143,
+          0.3635
+        ],
+        "effect_size_cohens_d": 0.9067,
+        "p_raw": 0.033793,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.033793",
+        "p_holm": 0.077385,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Decision Tree": {
+        "model_a": "Combined RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.7358,
+        "mean_b": 0.5585,
+        "mean_delta": 0.1773,
+        "delta_95ci": [
+          0.1101,
+          0.3017
+        ],
+        "effect_size_cohens_d": 1.5923,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Gradient Boosting": {
+        "model_a": "Combined RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.7358,
+        "mean_b": 0.7014,
+        "mean_delta": 0.0344,
+        "delta_95ci": [
+          -0.0492,
+          0.1964
+        ],
+        "effect_size_cohens_d": 0.2737,
+        "p_raw": 0.302539,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.302539",
+        "p_holm": 0.302539,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__MLP (Neural Net)": {
+        "model_a": "Combined RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.7358,
+        "mean_b": 0.6054,
+        "mean_delta": 0.1304,
+        "delta_95ci": [
+          0.0413,
+          0.2988
+        ],
+        "effect_size_cohens_d": 0.6538,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Combined RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.7358,
+        "mean_b": 0.6171,
+        "mean_delta": 0.1187,
+        "delta_95ci": [
+          0.0232,
+          0.3258
+        ],
+        "effect_size_cohens_d": 0.5521,
+        "p_raw": 0.013797,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.013797",
+        "p_holm": 0.068986,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Logistic Regression": {
+        "model_a": "Combined RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.7358,
+        "mean_b": 0.4019,
+        "mean_delta": 0.3339,
+        "delta_95ci": [
+          0.2098,
+          0.4591
+        ],
+        "effect_size_cohens_d": 1.1982,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Combined RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.7358,
+        "mean_b": 0.5786,
+        "mean_delta": 0.1572,
+        "delta_95ci": [
+          0.0226,
+          0.4728
+        ],
+        "effect_size_cohens_d": 0.549,
+        "p_raw": 0.025795,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.025795",
+        "p_holm": 0.077385,
+        "significant_holm_0.05": false
+      }
+    }
+  },
+  "System C": {
+    "system": "System C",
+    "run_mode": "full_deep",
+    "split_stage": "Stage 4: Stratified True-Distance eps=0.01 connected-component clusters",
+    "best_model_label": "Stateless-Only RF",
+    "stateful_features_included": false,
+    "stateful_mode": "causal_full_stream_pre_split_(t-W,t]",
+    "arpwatch_mode": "real_learned_binding_table_val_tuned",
+    "gradient_boosting_implementation": "HistGradientBoostingClassifier",
+    "svm_implementation": "Nystroem(kernel='rbf', n_components=300) + LinearSVC",
+    "seeds": [
+      42,
+      101,
+      202,
+      303,
+      404
+    ],
+    "n_bootstrap": 5000,
+    "p_resolution_floor": 0.0002,
+    "per_seed_stage4_summary": [
+      {
+        "seed": 42,
+        "n_train": 35135,
+        "n_test": 14865,
+        "pi_train": 0.5017,
+        "pi_test": 0.496,
+        "n_test_eps_clusters": 14760,
+        "f1_trivial_all_pos": 0.6631,
+        "val_tuned_f1": {
+          "Stateless-Only RF": 0.9362,
+          "Coupled PCA(16) + RF": 0.8142,
+          "Decision Tree": 0.9211,
+          "Gradient Boosting": 0.935,
+          "MLP (Neural Net)": 0.8545,
+          "Nystroem+LinearSVC": 0.8329,
+          "Logistic Regression": 0.8019,
+          "Depth-1 Decision Stump": 0.6699
+        },
+        "pr_auc": {
+          "Stateless-Only RF": 0.9876,
+          "Coupled PCA(16) + RF": 0.9164,
+          "Decision Tree": 0.9696,
+          "Gradient Boosting": 0.9881,
+          "MLP (Neural Net)": 0.9423,
+          "Nystroem+LinearSVC": 0.924,
+          "Logistic Regression": 0.8984,
+          "Depth-1 Decision Stump": 0.7498
+        },
+        "normalized_lift": {
+          "Stateless-Only RF": 0.9755,
+          "Coupled PCA(16) + RF": 0.8341,
+          "Decision Tree": 0.9397,
+          "Gradient Boosting": 0.9764,
+          "MLP (Neural Net)": 0.8856,
+          "Nystroem+LinearSVC": 0.8492,
+          "Logistic Regression": 0.7983,
+          "Depth-1 Decision Stump": 0.5036
+        },
+        "mcc": {
+          "Stateless-Only RF": 0.872,
+          "Coupled PCA(16) + RF": 0.611,
+          "Decision Tree": 0.8473,
+          "Gradient Boosting": 0.8695,
+          "MLP (Neural Net)": 0.7044,
+          "Nystroem+LinearSVC": 0.6655,
+          "Logistic Regression": 0.591,
+          "Depth-1 Decision Stump": 0.5817
+        }
+      },
+      {
+        "seed": 101,
+        "n_train": 35131,
+        "n_test": 14869,
+        "pi_train": 0.5016,
+        "pi_test": 0.4961,
+        "n_test_eps_clusters": 14763,
+        "f1_trivial_all_pos": 0.6632,
+        "val_tuned_f1": {
+          "Stateless-Only RF": 0.9357,
+          "Coupled PCA(16) + RF": 0.8126,
+          "Decision Tree": 0.9196,
+          "Gradient Boosting": 0.9342,
+          "MLP (Neural Net)": 0.8501,
+          "Nystroem+LinearSVC": 0.8351,
+          "Logistic Regression": 0.8066,
+          "Depth-1 Decision Stump": 0.6714
+        },
+        "pr_auc": {
+          "Stateless-Only RF": 0.9871,
+          "Coupled PCA(16) + RF": 0.9164,
+          "Decision Tree": 0.9725,
+          "Gradient Boosting": 0.9873,
+          "MLP (Neural Net)": 0.9395,
+          "Nystroem+LinearSVC": 0.9269,
+          "Logistic Regression": 0.9027,
+          "Depth-1 Decision Stump": 0.7508
+        },
+        "normalized_lift": {
+          "Stateless-Only RF": 0.9744,
+          "Coupled PCA(16) + RF": 0.834,
+          "Decision Tree": 0.9454,
+          "Gradient Boosting": 0.9747,
+          "MLP (Neural Net)": 0.8799,
+          "Nystroem+LinearSVC": 0.855,
+          "Logistic Regression": 0.8068,
+          "Depth-1 Decision Stump": 0.5054
+        },
+        "mcc": {
+          "Stateless-Only RF": 0.8728,
+          "Coupled PCA(16) + RF": 0.6141,
+          "Decision Tree": 0.8432,
+          "Gradient Boosting": 0.8701,
+          "MLP (Neural Net)": 0.6986,
+          "Nystroem+LinearSVC": 0.6647,
+          "Logistic Regression": 0.6022,
+          "Depth-1 Decision Stump": 0.583
+        }
+      },
+      {
+        "seed": 202,
+        "n_train": 35209,
+        "n_test": 14791,
+        "pi_train": 0.5027,
+        "pi_test": 0.4935,
+        "n_test_eps_clusters": 14760,
+        "f1_trivial_all_pos": 0.6608,
+        "val_tuned_f1": {
+          "Stateless-Only RF": 0.9335,
+          "Coupled PCA(16) + RF": 0.8148,
+          "Decision Tree": 0.9152,
+          "Gradient Boosting": 0.9319,
+          "MLP (Neural Net)": 0.8514,
+          "Nystroem+LinearSVC": 0.8333,
+          "Logistic Regression": 0.8064,
+          "Depth-1 Decision Stump": 0.6608
+        },
+        "pr_auc": {
+          "Stateless-Only RF": 0.9867,
+          "Coupled PCA(16) + RF": 0.9158,
+          "Decision Tree": 0.9671,
+          "Gradient Boosting": 0.9875,
+          "MLP (Neural Net)": 0.9403,
+          "Nystroem+LinearSVC": 0.927,
+          "Logistic Regression": 0.9014,
+          "Depth-1 Decision Stump": 0.748
+        },
+        "normalized_lift": {
+          "Stateless-Only RF": 0.9738,
+          "Coupled PCA(16) + RF": 0.8339,
+          "Decision Tree": 0.9351,
+          "Gradient Boosting": 0.9753,
+          "MLP (Neural Net)": 0.8821,
+          "Nystroem+LinearSVC": 0.8559,
+          "Logistic Regression": 0.8053,
+          "Depth-1 Decision Stump": 0.5025
+        },
+        "mcc": {
+          "Stateless-Only RF": 0.8687,
+          "Coupled PCA(16) + RF": 0.6436,
+          "Decision Tree": 0.8406,
+          "Gradient Boosting": 0.8666,
+          "MLP (Neural Net)": 0.6977,
+          "Nystroem+LinearSVC": 0.6737,
+          "Logistic Regression": 0.6107,
+          "Depth-1 Decision Stump": 0.0
+        }
+      },
+      {
+        "seed": 303,
+        "n_train": 35186,
+        "n_test": 14814,
+        "pi_train": 0.5024,
+        "pi_test": 0.4942,
+        "n_test_eps_clusters": 14765,
+        "f1_trivial_all_pos": 0.6615,
+        "val_tuned_f1": {
+          "Stateless-Only RF": 0.9363,
+          "Coupled PCA(16) + RF": 0.8153,
+          "Decision Tree": 0.9194,
+          "Gradient Boosting": 0.9362,
+          "MLP (Neural Net)": 0.8521,
+          "Nystroem+LinearSVC": 0.8401,
+          "Logistic Regression": 0.8099,
+          "Depth-1 Decision Stump": 0.6656
+        },
+        "pr_auc": {
+          "Stateless-Only RF": 0.9876,
+          "Coupled PCA(16) + RF": 0.917,
+          "Decision Tree": 0.9699,
+          "Gradient Boosting": 0.9887,
+          "MLP (Neural Net)": 0.9404,
+          "Nystroem+LinearSVC": 0.9294,
+          "Logistic Regression": 0.9028,
+          "Depth-1 Decision Stump": 0.7465
+        },
+        "normalized_lift": {
+          "Stateless-Only RF": 0.9755,
+          "Coupled PCA(16) + RF": 0.8359,
+          "Decision Tree": 0.9404,
+          "Gradient Boosting": 0.9776,
+          "MLP (Neural Net)": 0.8822,
+          "Nystroem+LinearSVC": 0.8604,
+          "Logistic Regression": 0.8078,
+          "Depth-1 Decision Stump": 0.4988
+        },
+        "mcc": {
+          "Stateless-Only RF": 0.8755,
+          "Coupled PCA(16) + RF": 0.6358,
+          "Decision Tree": 0.8409,
+          "Gradient Boosting": 0.8751,
+          "MLP (Neural Net)": 0.6984,
+          "Nystroem+LinearSVC": 0.6764,
+          "Logistic Regression": 0.6176,
+          "Depth-1 Decision Stump": 0.5787
+        }
+      },
+      {
+        "seed": 404,
+        "n_train": 35129,
+        "n_test": 14871,
+        "pi_train": 0.5015,
+        "pi_test": 0.4965,
+        "n_test_eps_clusters": 14759,
+        "f1_trivial_all_pos": 0.6635,
+        "val_tuned_f1": {
+          "Stateless-Only RF": 0.9357,
+          "Coupled PCA(16) + RF": 0.8197,
+          "Decision Tree": 0.9221,
+          "Gradient Boosting": 0.9366,
+          "MLP (Neural Net)": 0.8531,
+          "Nystroem+LinearSVC": 0.8388,
+          "Logistic Regression": 0.8089,
+          "Depth-1 Decision Stump": 0.6789
+        },
+        "pr_auc": {
+          "Stateless-Only RF": 0.9878,
+          "Coupled PCA(16) + RF": 0.9179,
+          "Decision Tree": 0.9711,
+          "Gradient Boosting": 0.9886,
+          "MLP (Neural Net)": 0.9411,
+          "Nystroem+LinearSVC": 0.9284,
+          "Logistic Regression": 0.8999,
+          "Depth-1 Decision Stump": 0.7552
+        },
+        "normalized_lift": {
+          "Stateless-Only RF": 0.9757,
+          "Coupled PCA(16) + RF": 0.837,
+          "Decision Tree": 0.9427,
+          "Gradient Boosting": 0.9774,
+          "MLP (Neural Net)": 0.8831,
+          "Nystroem+LinearSVC": 0.8577,
+          "Logistic Regression": 0.8012,
+          "Depth-1 Decision Stump": 0.5139
+        },
+        "mcc": {
+          "Stateless-Only RF": 0.8726,
+          "Coupled PCA(16) + RF": 0.6279,
+          "Decision Tree": 0.8475,
+          "Gradient Boosting": 0.8755,
+          "MLP (Neural Net)": 0.7055,
+          "Nystroem+LinearSVC": 0.6695,
+          "Logistic Regression": 0.6125,
+          "Depth-1 Decision Stump": 0.5894
+        }
+      }
+    ],
+    "pr_auc_comparisons": {
+      "Stateless-Only RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.9874,
+        "mean_b": 0.9167,
+        "mean_delta": 0.0707,
+        "delta_95ci": [
+          0.069,
+          0.0732
+        ],
+        "effect_size_cohens_d": 136.9307,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Decision Tree": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.9874,
+        "mean_b": 0.97,
+        "mean_delta": 0.0173,
+        "delta_95ci": [
+          0.016,
+          0.0181
+        ],
+        "effect_size_cohens_d": 9.3598,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Gradient Boosting": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.9874,
+        "mean_b": 0.988,
+        "mean_delta": -0.0007,
+        "delta_95ci": [
+          -0.0009,
+          -0.0004
+        ],
+        "effect_size_cohens_d": -1.8538,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__MLP (Neural Net)": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.9874,
+        "mean_b": 0.9407,
+        "mean_delta": 0.0466,
+        "delta_95ci": [
+          0.0454,
+          0.0485
+        ],
+        "effect_size_cohens_d": 52.7826,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.9874,
+        "mean_b": 0.9271,
+        "mean_delta": 0.0602,
+        "delta_95ci": [
+          0.0588,
+          0.0626
+        ],
+        "effect_size_cohens_d": 29.3581,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Logistic Regression": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.9874,
+        "mean_b": 0.901,
+        "mean_delta": 0.0864,
+        "delta_95ci": [
+          0.0843,
+          0.0894
+        ],
+        "effect_size_cohens_d": 40.9431,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.9874,
+        "mean_b": 0.7501,
+        "mean_delta": 0.2373,
+        "delta_95ci": [
+          0.2331,
+          0.2407
+        ],
+        "effect_size_cohens_d": 74.5644,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      }
+    },
+    "mcc_comparisons": {
+      "Stateless-Only RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.8723,
+        "mean_b": 0.6265,
+        "mean_delta": 0.2458,
+        "delta_95ci": [
+          0.2404,
+          0.2514
+        ],
+        "effect_size_cohens_d": 16.7419,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Decision Tree": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.8723,
+        "mean_b": 0.8439,
+        "mean_delta": 0.0284,
+        "delta_95ci": [
+          0.0251,
+          0.0316
+        ],
+        "effect_size_cohens_d": 7.1113,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Gradient Boosting": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.8723,
+        "mean_b": 0.8713,
+        "mean_delta": 0.001,
+        "delta_95ci": [
+          -0.0014,
+          0.0034
+        ],
+        "effect_size_cohens_d": 0.4263,
+        "p_raw": 0.426515,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.426515",
+        "p_holm": 0.426515,
+        "significant_holm_0.05": false
+      },
+      "Stateless-Only RF__vs__MLP (Neural Net)": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.8723,
+        "mean_b": 0.7009,
+        "mean_delta": 0.1714,
+        "delta_95ci": [
+          0.1664,
+          0.1763
+        ],
+        "effect_size_cohens_d": 39.9839,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.8723,
+        "mean_b": 0.67,
+        "mean_delta": 0.2024,
+        "delta_95ci": [
+          0.1971,
+          0.2076
+        ],
+        "effect_size_cohens_d": 37.9089,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Logistic Regression": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.8723,
+        "mean_b": 0.6068,
+        "mean_delta": 0.2655,
+        "delta_95ci": [
+          0.2598,
+          0.2714
+        ],
+        "effect_size_cohens_d": 26.3009,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.8723,
+        "mean_b": 0.4665,
+        "mean_delta": 0.4058,
+        "delta_95ci": [
+          0.4008,
+          0.4107
+        ],
+        "effect_size_cohens_d": 1.5679,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      }
+    },
+    "val_tuned_f1_comparisons": {
+      "Stateless-Only RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.9355,
+        "mean_b": 0.8153,
+        "mean_delta": 0.1201,
+        "delta_95ci": [
+          0.1172,
+          0.1231
+        ],
+        "effect_size_cohens_d": 42.7209,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Decision Tree": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.9355,
+        "mean_b": 0.9195,
+        "mean_delta": 0.016,
+        "delta_95ci": [
+          0.0143,
+          0.0177
+        ],
+        "effect_size_cohens_d": 9.0944,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Gradient Boosting": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.9355,
+        "mean_b": 0.9348,
+        "mean_delta": 0.0007,
+        "delta_95ci": [
+          -0.0005,
+          0.0019
+        ],
+        "effect_size_cohens_d": 0.6275,
+        "p_raw": 0.280544,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.280544",
+        "p_holm": 0.280544,
+        "significant_holm_0.05": false
+      },
+      "Stateless-Only RF__vs__MLP (Neural Net)": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.9355,
+        "mean_b": 0.8523,
+        "mean_delta": 0.0832,
+        "delta_95ci": [
+          0.0806,
+          0.0858
+        ],
+        "effect_size_cohens_d": 50.9387,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.9355,
+        "mean_b": 0.836,
+        "mean_delta": 0.0995,
+        "delta_95ci": [
+          0.0966,
+          0.1023
+        ],
+        "effect_size_cohens_d": 34.0704,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Logistic Regression": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.9355,
+        "mean_b": 0.8067,
+        "mean_delta": 0.1287,
+        "delta_95ci": [
+          0.1257,
+          0.1318
+        ],
+        "effect_size_cohens_d": 39.5689,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      },
+      "Stateless-Only RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.9355,
+        "mean_b": 0.6693,
+        "mean_delta": 0.2661,
+        "delta_95ci": [
+          0.261,
+          0.2711
+        ],
+        "effect_size_cohens_d": 42.9463,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.0014,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.001400"
+      }
+    }
+  },
+  "System D": {
+    "system": "System D",
+    "run_mode": "full_deep",
+    "split_stage": "Stage 4: Stratified True-Distance eps=0.01 connected-component clusters",
+    "best_model_label": "Combined RF",
+    "stateful_features_included": true,
+    "stateful_mode": "causal_full_stream_pre_split_(t-W,t]",
+    "arpwatch_mode": "real_learned_binding_table_val_tuned",
+    "gradient_boosting_implementation": "HistGradientBoostingClassifier",
+    "svm_implementation": "Nystroem(kernel='rbf', n_components=300) + LinearSVC",
+    "seeds": [
+      42,
+      101,
+      202,
+      303,
+      404
+    ],
+    "n_bootstrap": 5000,
+    "p_resolution_floor": 0.0002,
+    "per_seed_stage4_summary": [
+      {
+        "seed": 42,
+        "n_train": 25440,
+        "n_test": 603,
+        "pi_train": 0.0382,
+        "pi_test": 0.1177,
+        "n_test_eps_clusters": 100,
+        "f1_trivial_all_pos": 0.2107,
+        "val_tuned_f1": {
+          "Combined RF": 0.9045,
+          "Stateful-Only RF": 0.9189,
+          "Stateless-Only RF": 0.8974,
+          "Real Arpwatch": 0.8936,
+          "Coupled PCA(16) + RF": 0.4895,
+          "Decision Tree": 0.7459,
+          "Gradient Boosting": 0.9091,
+          "MLP (Neural Net)": 0.4795,
+          "Nystroem+LinearSVC": 0.4428,
+          "Logistic Regression": 0.4792,
+          "Depth-1 Decision Stump": 0.7128
+        },
+        "pr_auc": {
+          "Combined RF": 0.9988,
+          "Stateful-Only RF": 0.9704,
+          "Stateless-Only RF": 0.9407,
+          "Real Arpwatch": 0.9367,
+          "Coupled PCA(16) + RF": 0.6659,
+          "Decision Tree": 0.5765,
+          "Gradient Boosting": 0.9067,
+          "MLP (Neural Net)": 0.7386,
+          "Nystroem+LinearSVC": 0.7185,
+          "Logistic Regression": 0.5575,
+          "Depth-1 Decision Stump": 0.547
+        },
+        "normalized_lift": {
+          "Combined RF": 0.9987,
+          "Stateful-Only RF": 0.9664,
+          "Stateless-Only RF": 0.9328,
+          "Real Arpwatch": 0.9282,
+          "Coupled PCA(16) + RF": 0.6213,
+          "Decision Tree": 0.52,
+          "Gradient Boosting": 0.8943,
+          "MLP (Neural Net)": 0.7038,
+          "Nystroem+LinearSVC": 0.6809,
+          "Logistic Regression": 0.4985,
+          "Depth-1 Decision Stump": 0.4866
+        },
+        "mcc": {
+          "Combined RF": 0.8957,
+          "Stateful-Only RF": 0.9086,
+          "Stateless-Only RF": 0.8871,
+          "Real Arpwatch": 0.8796,
+          "Coupled PCA(16) + RF": 0.48,
+          "Decision Tree": 0.7303,
+          "Gradient Boosting": 0.8995,
+          "MLP (Neural Net)": 0.4696,
+          "Nystroem+LinearSVC": 0.3984,
+          "Logistic Regression": 0.4658,
+          "Depth-1 Decision Stump": 0.6925
+        }
+      },
+      {
+        "seed": 101,
+        "n_train": 24552,
+        "n_test": 1491,
+        "pi_train": 0.04,
+        "pi_test": 0.0402,
+        "n_test_eps_clusters": 100,
+        "f1_trivial_all_pos": 0.0774,
+        "val_tuned_f1": {
+          "Combined RF": 0.9286,
+          "Stateful-Only RF": 0.8522,
+          "Stateless-Only RF": 0.781,
+          "Real Arpwatch": 0.7664,
+          "Coupled PCA(16) + RF": 0.7573,
+          "Decision Tree": 0.7692,
+          "Gradient Boosting": 0.6479,
+          "MLP (Neural Net)": 0.6044,
+          "Nystroem+LinearSVC": 0.4977,
+          "Logistic Regression": 0.6145,
+          "Depth-1 Decision Stump": 0.55
+        },
+        "pr_auc": {
+          "Combined RF": 0.9794,
+          "Stateful-Only RF": 0.8564,
+          "Stateless-Only RF": 0.8531,
+          "Real Arpwatch": 0.8064,
+          "Coupled PCA(16) + RF": 0.8148,
+          "Decision Tree": 0.6758,
+          "Gradient Boosting": 0.8354,
+          "MLP (Neural Net)": 0.683,
+          "Nystroem+LinearSVC": 0.5272,
+          "Logistic Regression": 0.5938,
+          "Depth-1 Decision Stump": 0.3334
+        },
+        "normalized_lift": {
+          "Combined RF": 0.9785,
+          "Stateful-Only RF": 0.8504,
+          "Stateless-Only RF": 0.847,
+          "Real Arpwatch": 0.7983,
+          "Coupled PCA(16) + RF": 0.807,
+          "Decision Tree": 0.6622,
+          "Gradient Boosting": 0.8285,
+          "MLP (Neural Net)": 0.6697,
+          "Nystroem+LinearSVC": 0.5074,
+          "Logistic Regression": 0.5768,
+          "Depth-1 Decision Stump": 0.3054
+        },
+        "mcc": {
+          "Combined RF": 0.9284,
+          "Stateful-Only RF": 0.8471,
+          "Stateless-Only RF": 0.7817,
+          "Real Arpwatch": 0.7639,
+          "Coupled PCA(16) + RF": 0.76,
+          "Decision Tree": 0.7709,
+          "Gradient Boosting": 0.6392,
+          "MLP (Neural Net)": 0.6237,
+          "Nystroem+LinearSVC": 0.5302,
+          "Logistic Regression": 0.6323,
+          "Depth-1 Decision Stump": 0.5454
+        }
+      },
+      {
+        "seed": 202,
+        "n_train": 24875,
+        "n_test": 1168,
+        "pi_train": 0.04,
+        "pi_test": 0.0402,
+        "n_test_eps_clusters": 100,
+        "f1_trivial_all_pos": 0.0774,
+        "val_tuned_f1": {
+          "Combined RF": 0.9792,
+          "Stateful-Only RF": 0.967,
+          "Stateless-Only RF": 0.9362,
+          "Real Arpwatch": 0.7,
+          "Coupled PCA(16) + RF": 0.8864,
+          "Decision Tree": 0.9053,
+          "Gradient Boosting": 0.9263,
+          "MLP (Neural Net)": 0.86,
+          "Nystroem+LinearSVC": 0.8605,
+          "Logistic Regression": 0.687,
+          "Depth-1 Decision Stump": 0.455
+        },
+        "pr_auc": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.9603,
+          "Stateless-Only RF": 0.9279,
+          "Real Arpwatch": 0.9242,
+          "Coupled PCA(16) + RF": 0.9065,
+          "Decision Tree": 0.8259,
+          "Gradient Boosting": 0.9219,
+          "MLP (Neural Net)": 0.8585,
+          "Nystroem+LinearSVC": 0.8504,
+          "Logistic Regression": 0.8468,
+          "Depth-1 Decision Stump": 0.2805
+        },
+        "normalized_lift": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.9586,
+          "Stateless-Only RF": 0.9249,
+          "Real Arpwatch": 0.9211,
+          "Coupled PCA(16) + RF": 0.9026,
+          "Decision Tree": 0.8186,
+          "Gradient Boosting": 0.9187,
+          "MLP (Neural Net)": 0.8526,
+          "Nystroem+LinearSVC": 0.8441,
+          "Logistic Regression": 0.8404,
+          "Depth-1 Decision Stump": 0.2503
+        },
+        "mcc": {
+          "Combined RF": 0.9785,
+          "Stateful-Only RF": 0.9663,
+          "Stateless-Only RF": 0.9335,
+          "Real Arpwatch": 0.703,
+          "Coupled PCA(16) + RF": 0.8842,
+          "Decision Tree": 0.9013,
+          "Gradient Boosting": 0.9232,
+          "MLP (Neural Net)": 0.8554,
+          "Nystroem+LinearSVC": 0.8592,
+          "Logistic Regression": 0.7018,
+          "Depth-1 Decision Stump": 0.4971
+        }
+      },
+      {
+        "seed": 303,
+        "n_train": 20729,
+        "n_test": 5314,
+        "pi_train": 0.0488,
+        "pi_test": 0.0058,
+        "n_test_eps_clusters": 99,
+        "f1_trivial_all_pos": 0.0116,
+        "val_tuned_f1": {
+          "Combined RF": 0.9841,
+          "Stateful-Only RF": 0.1818,
+          "Stateless-Only RF": 0.8955,
+          "Real Arpwatch": 0.8077,
+          "Coupled PCA(16) + RF": 0.8788,
+          "Decision Tree": 0.5769,
+          "Gradient Boosting": 0.9231,
+          "MLP (Neural Net)": 0.7619,
+          "Nystroem+LinearSVC": 0.0122,
+          "Logistic Regression": 0.7324,
+          "Depth-1 Decision Stump": 0.3567
+        },
+        "pr_auc": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.6524,
+          "Stateless-Only RF": 0.9408,
+          "Real Arpwatch": 0.8301,
+          "Coupled PCA(16) + RF": 0.8748,
+          "Decision Tree": 0.3841,
+          "Gradient Boosting": 0.9697,
+          "MLP (Neural Net)": 0.7094,
+          "Nystroem+LinearSVC": 0.7353,
+          "Logistic Regression": 0.6743,
+          "Depth-1 Decision Stump": 0.2013
+        },
+        "normalized_lift": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 0.6504,
+          "Stateless-Only RF": 0.9405,
+          "Real Arpwatch": 0.8292,
+          "Coupled PCA(16) + RF": 0.874,
+          "Decision Tree": 0.3805,
+          "Gradient Boosting": 0.9695,
+          "MLP (Neural Net)": 0.7077,
+          "Nystroem+LinearSVC": 0.7338,
+          "Logistic Regression": 0.6724,
+          "Depth-1 Decision Stump": 0.1966
+        },
+        "mcc": {
+          "Combined RF": 0.9842,
+          "Stateful-Only RF": 0.2933,
+          "Stateless-Only RF": 0.8974,
+          "Real Arpwatch": 0.8223,
+          "Coupled PCA(16) + RF": 0.8797,
+          "Decision Tree": 0.6278,
+          "Gradient Boosting": 0.9236,
+          "MLP (Neural Net)": 0.7606,
+          "Nystroem+LinearSVC": 0.018,
+          "Logistic Regression": 0.7366,
+          "Depth-1 Decision Stump": 0.4428
+        }
+      },
+      {
+        "seed": 404,
+        "n_train": 25339,
+        "n_test": 704,
+        "pi_train": 0.0395,
+        "pi_test": 0.0582,
+        "n_test_eps_clusters": 100,
+        "f1_trivial_all_pos": 0.1101,
+        "val_tuned_f1": {
+          "Combined RF": 0.9639,
+          "Stateful-Only RF": 0.9367,
+          "Stateless-Only RF": 0.8261,
+          "Real Arpwatch": 0.7949,
+          "Coupled PCA(16) + RF": 0.8222,
+          "Decision Tree": 0.7872,
+          "Gradient Boosting": 0.8043,
+          "MLP (Neural Net)": 0.6133,
+          "Nystroem+LinearSVC": 0.6757,
+          "Logistic Regression": 0.6015,
+          "Depth-1 Decision Stump": 0.1101
+        },
+        "pr_auc": {
+          "Combined RF": 0.9936,
+          "Stateful-Only RF": 0.9389,
+          "Stateless-Only RF": 0.82,
+          "Real Arpwatch": 0.8348,
+          "Coupled PCA(16) + RF": 0.697,
+          "Decision Tree": 0.6424,
+          "Gradient Boosting": 0.7953,
+          "MLP (Neural Net)": 0.6686,
+          "Nystroem+LinearSVC": 0.7803,
+          "Logistic Regression": 0.5975,
+          "Depth-1 Decision Stump": 0.333
+        },
+        "normalized_lift": {
+          "Combined RF": 0.9933,
+          "Stateful-Only RF": 0.9352,
+          "Stateless-Only RF": 0.8089,
+          "Real Arpwatch": 0.8246,
+          "Coupled PCA(16) + RF": 0.6782,
+          "Decision Tree": 0.6203,
+          "Gradient Boosting": 0.7827,
+          "MLP (Neural Net)": 0.6481,
+          "Nystroem+LinearSVC": 0.7667,
+          "Logistic Regression": 0.5726,
+          "Depth-1 Decision Stump": 0.2917
+        },
+        "mcc": {
+          "Combined RF": 0.9617,
+          "Stateful-Only RF": 0.9337,
+          "Stateless-Only RF": 0.8196,
+          "Real Arpwatch": 0.784,
+          "Coupled PCA(16) + RF": 0.8139,
+          "Decision Tree": 0.7796,
+          "Gradient Boosting": 0.7962,
+          "MLP (Neural Net)": 0.5947,
+          "Nystroem+LinearSVC": 0.6622,
+          "Logistic Regression": 0.6234,
+          "Depth-1 Decision Stump": 0.0
+        }
+      }
+    ],
+    "pr_auc_comparisons": {
+      "Combined RF__vs__Stateless-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.9944,
+        "mean_b": 0.8965,
+        "mean_delta": 0.0979,
+        "delta_95ci": [
+          0.0506,
+          0.1565
+        ],
+        "effect_size_cohens_d": 1.9297,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Real Arpwatch": {
+        "model_a": "Combined RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.9944,
+        "mean_b": 0.8665,
+        "mean_delta": 0.1279,
+        "delta_95ci": [
+          0.068,
+          0.1802
+        ],
+        "effect_size_cohens_d": 2.3564,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Stateful-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateful-Only RF",
+        "mean_a": 0.9944,
+        "mean_b": 0.8757,
+        "mean_delta": 0.1187,
+        "delta_95ci": [
+          0.0339,
+          0.1835
+        ],
+        "effect_size_cohens_d": 0.8915,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateful-Only RF__vs__Stateless-Only RF": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.8757,
+        "mean_b": 0.8965,
+        "mean_delta": -0.0208,
+        "delta_95ci": [
+          -0.0993,
+          0.0883
+        ],
+        "effect_size_cohens_d": -0.1336,
+        "p_raw": 0.904819,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.904819",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Stateful-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.8757,
+        "mean_b": 0.8665,
+        "mean_delta": 0.0092,
+        "delta_95ci": [
+          -0.0557,
+          0.0862
+        ],
+        "effect_size_cohens_d": 0.0853,
+        "p_raw": 0.746851,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.746851",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Stateless-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.8965,
+        "mean_b": 0.8665,
+        "mean_delta": 0.0301,
+        "delta_95ci": [
+          -0.0663,
+          0.1065
+        ],
+        "effect_size_cohens_d": 0.5965,
+        "p_raw": 0.628074,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.628074",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Combined RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.9944,
+        "mean_b": 0.7918,
+        "mean_delta": 0.2026,
+        "delta_95ci": [
+          0.1086,
+          0.2758
+        ],
+        "effect_size_cohens_d": 1.9062,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Decision Tree": {
+        "model_a": "Combined RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.9944,
+        "mean_b": 0.6209,
+        "mean_delta": 0.3734,
+        "delta_95ci": [
+          0.2062,
+          0.4506
+        ],
+        "effect_size_cohens_d": 2.291,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Gradient Boosting": {
+        "model_a": "Combined RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.9944,
+        "mean_b": 0.8858,
+        "mean_delta": 0.1085,
+        "delta_95ci": [
+          0.0625,
+          0.1645
+        ],
+        "effect_size_cohens_d": 1.6835,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__MLP (Neural Net)": {
+        "model_a": "Combined RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.9944,
+        "mean_b": 0.7316,
+        "mean_delta": 0.2627,
+        "delta_95ci": [
+          0.1773,
+          0.3384
+        ],
+        "effect_size_cohens_d": 3.6698,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Combined RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.9944,
+        "mean_b": 0.7223,
+        "mean_delta": 0.272,
+        "delta_95ci": [
+          0.1897,
+          0.3656
+        ],
+        "effect_size_cohens_d": 2.4092,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Logistic Regression": {
+        "model_a": "Combined RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.9944,
+        "mean_b": 0.654,
+        "mean_delta": 0.3404,
+        "delta_95ci": [
+          0.2121,
+          0.4249
+        ],
+        "effect_size_cohens_d": 3.0269,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Combined RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.9944,
+        "mean_b": 0.339,
+        "mean_delta": 0.6553,
+        "delta_95ci": [
+          0.5713,
+          0.717
+        ],
+        "effect_size_cohens_d": 5.0933,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      }
+    },
+    "mcc_comparisons": {
+      "Combined RF__vs__Stateless-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.9497,
+        "mean_b": 0.8639,
+        "mean_delta": 0.0858,
+        "delta_95ci": [
+          0.0493,
+          0.1302
+        ],
+        "effect_size_cohens_d": 1.4265,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Real Arpwatch": {
+        "model_a": "Combined RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.9497,
+        "mean_b": 0.7906,
+        "mean_delta": 0.1591,
+        "delta_95ci": [
+          0.0896,
+          0.231
+        ],
+        "effect_size_cohens_d": 1.717,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Stateful-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateful-Only RF",
+        "mean_a": 0.9497,
+        "mean_b": 0.7898,
+        "mean_delta": 0.1599,
+        "delta_95ci": [
+          0.0052,
+          0.2049
+        ],
+        "effect_size_cohens_d": 0.5351,
+        "p_raw": 0.027794,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.027794",
+        "p_holm": 0.111178,
+        "significant_holm_0.05": false
+      },
+      "Stateful-Only RF__vs__Stateless-Only RF": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.7898,
+        "mean_b": 0.8639,
+        "mean_delta": -0.0741,
+        "delta_95ci": [
+          -0.1335,
+          0.1016
+        ],
+        "effect_size_cohens_d": -0.2482,
+        "p_raw": 0.709258,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.709258",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Stateful-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.7898,
+        "mean_b": 0.7906,
+        "mean_delta": -0.0008,
+        "delta_95ci": [
+          -0.0752,
+          0.1775
+        ],
+        "effect_size_cohens_d": -0.0025,
+        "p_raw": 0.769246,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.769246",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Stateless-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.8639,
+        "mean_b": 0.7906,
+        "mean_delta": 0.0733,
+        "delta_95ci": [
+          -0.017,
+          0.1574
+        ],
+        "effect_size_cohens_d": 0.8007,
+        "p_raw": 0.106179,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.106179",
+        "p_holm": 0.318536,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Combined RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.9497,
+        "mean_b": 0.7635,
+        "mean_delta": 0.1861,
+        "delta_95ci": [
+          0.0733,
+          0.2545
+        ],
+        "effect_size_cohens_d": 1.4114,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Decision Tree": {
+        "model_a": "Combined RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.9497,
+        "mean_b": 0.762,
+        "mean_delta": 0.1877,
+        "delta_95ci": [
+          0.094,
+          0.2596
+        ],
+        "effect_size_cohens_d": 1.8296,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Gradient Boosting": {
+        "model_a": "Combined RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.9497,
+        "mean_b": 0.8364,
+        "mean_delta": 0.1133,
+        "delta_95ci": [
+          0.0447,
+          0.1734
+        ],
+        "effect_size_cohens_d": 0.98,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__MLP (Neural Net)": {
+        "model_a": "Combined RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.9497,
+        "mean_b": 0.6608,
+        "mean_delta": 0.2889,
+        "delta_95ci": [
+          0.146,
+          0.3694
+        ],
+        "effect_size_cohens_d": 2.4212,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Combined RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.9497,
+        "mean_b": 0.4936,
+        "mean_delta": 0.4561,
+        "delta_95ci": [
+          0.2732,
+          0.5186
+        ],
+        "effect_size_cohens_d": 1.4365,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Logistic Regression": {
+        "model_a": "Combined RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.9497,
+        "mean_b": 0.632,
+        "mean_delta": 0.3177,
+        "delta_95ci": [
+          0.1463,
+          0.4107
+        ],
+        "effect_size_cohens_d": 4.482,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Combined RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.9497,
+        "mean_b": 0.4356,
+        "mean_delta": 0.5141,
+        "delta_95ci": [
+          0.4535,
+          0.6113
+        ],
+        "effect_size_cohens_d": 1.8292,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      }
+    },
+    "val_tuned_f1_comparisons": {
+      "Combined RF__vs__Stateless-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.952,
+        "mean_b": 0.8672,
+        "mean_delta": 0.0848,
+        "delta_95ci": [
+          0.0468,
+          0.1308
+        ],
+        "effect_size_cohens_d": 1.4054,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Real Arpwatch": {
+        "model_a": "Combined RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.952,
+        "mean_b": 0.7925,
+        "mean_delta": 0.1595,
+        "delta_95ci": [
+          0.0873,
+          0.2361
+        ],
+        "effect_size_cohens_d": 1.6631,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Stateful-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateful-Only RF",
+        "mean_a": 0.952,
+        "mean_b": 0.7713,
+        "mean_delta": 0.1807,
+        "delta_95ci": [
+          0.0044,
+          0.2241
+        ],
+        "effect_size_cohens_d": 0.5177,
+        "p_raw": 0.030594,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.030594",
+        "p_holm": 0.122376,
+        "significant_holm_0.05": false
+      },
+      "Stateful-Only RF__vs__Stateless-Only RF": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.7713,
+        "mean_b": 0.8672,
+        "mean_delta": -0.0959,
+        "delta_95ci": [
+          -0.1564,
+          0.1008
+        ],
+        "effect_size_cohens_d": -0.2762,
+        "p_raw": 0.706459,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.706459",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Stateful-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.7713,
+        "mean_b": 0.7925,
+        "mean_delta": -0.0212,
+        "delta_95ci": [
+          -0.0971,
+          0.1825
+        ],
+        "effect_size_cohens_d": -0.0606,
+        "p_raw": 0.991602,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.991602",
+        "p_holm": 1.0,
+        "significant_holm_0.05": false
+      },
+      "Stateless-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.8672,
+        "mean_b": 0.7925,
+        "mean_delta": 0.0747,
+        "delta_95ci": [
+          -0.0179,
+          0.1643
+        ],
+        "effect_size_cohens_d": 0.7794,
+        "p_raw": 0.108578,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.108578",
+        "p_holm": 0.325735,
+        "significant_holm_0.05": false
+      },
+      "Combined RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Combined RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.952,
+        "mean_b": 0.7668,
+        "mean_delta": 0.1852,
+        "delta_95ci": [
+          0.0705,
+          0.2506
+        ],
+        "effect_size_cohens_d": 1.4021,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Decision Tree": {
+        "model_a": "Combined RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.952,
+        "mean_b": 0.7569,
+        "mean_delta": 0.1951,
+        "delta_95ci": [
+          0.0895,
+          0.27
+        ],
+        "effect_size_cohens_d": 1.5592,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Gradient Boosting": {
+        "model_a": "Combined RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.952,
+        "mean_b": 0.8421,
+        "mean_delta": 0.1099,
+        "delta_95ci": [
+          0.0414,
+          0.1645
+        ],
+        "effect_size_cohens_d": 0.9791,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__MLP (Neural Net)": {
+        "model_a": "Combined RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.952,
+        "mean_b": 0.6638,
+        "mean_delta": 0.2882,
+        "delta_95ci": [
+          0.1384,
+          0.3625
+        ],
+        "effect_size_cohens_d": 2.4183,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Combined RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.952,
+        "mean_b": 0.4978,
+        "mean_delta": 0.4543,
+        "delta_95ci": [
+          0.2703,
+          0.5072
+        ],
+        "effect_size_cohens_d": 1.4211,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Logistic Regression": {
+        "model_a": "Combined RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.952,
+        "mean_b": 0.6229,
+        "mean_delta": 0.3291,
+        "delta_95ci": [
+          0.1455,
+          0.4156
+        ],
+        "effect_size_cohens_d": 4.9148,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Combined RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.952,
+        "mean_b": 0.4369,
+        "mean_delta": 0.5151,
+        "delta_95ci": [
+          0.4253,
+          0.5815
+        ],
+        "effect_size_cohens_d": 2.0579,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      }
+    }
+  },
+  "System E": {
+    "system": "System E",
+    "run_mode": "full_deep",
+    "split_stage": "Stage 4: Stratified True-Distance eps=0.01 connected-component clusters",
+    "best_model_label": "Combined RF",
+    "stateful_features_included": true,
+    "stateful_mode": "causal_full_stream_pre_split_(t-W,t]",
+    "arpwatch_mode": "real_learned_binding_table_val_tuned",
+    "gradient_boosting_implementation": "HistGradientBoostingClassifier",
+    "svm_implementation": "Nystroem(kernel='rbf', n_components=300) + LinearSVC",
+    "seeds": [
+      42,
+      101,
+      202,
+      303,
+      404
+    ],
+    "n_bootstrap": 5000,
+    "p_resolution_floor": 0.0002,
+    "per_seed_stage4_summary": [
+      {
+        "seed": 42,
+        "n_train": 29813,
+        "n_test": 2492,
+        "pi_train": 0.4935,
+        "pi_test": 0.3989,
+        "n_test_eps_clusters": 15,
+        "f1_trivial_all_pos": 0.5703,
+        "val_tuned_f1": {
+          "Combined RF": 0.989,
+          "Stateful-Only RF": 0.99,
+          "Stateless-Only RF": 0.5308,
+          "Real Arpwatch": 0.8981,
+          "Coupled PCA(16) + RF": 0.4846,
+          "Decision Tree": 0.5513,
+          "Gradient Boosting": 0.5539,
+          "MLP (Neural Net)": 0.5145,
+          "Nystroem+LinearSVC": 0.5388,
+          "Logistic Regression": 0.5512,
+          "Depth-1 Decision Stump": 0.5703
+        },
+        "pr_auc": {
+          "Combined RF": 0.9996,
+          "Stateful-Only RF": 0.9996,
+          "Stateless-Only RF": 0.3999,
+          "Real Arpwatch": 0.8466,
+          "Coupled PCA(16) + RF": 0.3787,
+          "Decision Tree": 0.4331,
+          "Gradient Boosting": 0.4143,
+          "MLP (Neural Net)": 0.3814,
+          "Nystroem+LinearSVC": 0.4016,
+          "Logistic Regression": 0.4178,
+          "Depth-1 Decision Stump": 0.4311
+        },
+        "normalized_lift": {
+          "Combined RF": 0.9993,
+          "Stateful-Only RF": 0.9993,
+          "Stateless-Only RF": 0.0017,
+          "Real Arpwatch": 0.7449,
+          "Coupled PCA(16) + RF": -0.0335,
+          "Decision Tree": 0.057,
+          "Gradient Boosting": 0.0257,
+          "MLP (Neural Net)": -0.0291,
+          "Nystroem+LinearSVC": 0.0045,
+          "Logistic Regression": 0.0315,
+          "Depth-1 Decision Stump": 0.0536
+        },
+        "mcc": {
+          "Combined RF": 0.9817,
+          "Stateful-Only RF": 0.9833,
+          "Stateless-Only RF": -0.0296,
+          "Real Arpwatch": 0.8318,
+          "Coupled PCA(16) + RF": -0.093,
+          "Decision Tree": -0.0821,
+          "Gradient Boosting": -0.0555,
+          "MLP (Neural Net)": -0.1109,
+          "Nystroem+LinearSVC": -0.0551,
+          "Logistic Regression": -0.0841,
+          "Depth-1 Decision Stump": 0.0
+        }
+      },
+      {
+        "seed": 101,
+        "n_train": 27403,
+        "n_test": 4902,
+        "pi_train": 0.4825,
+        "pi_test": 0.5073,
+        "n_test_eps_clusters": 16,
+        "f1_trivial_all_pos": 0.6732,
+        "val_tuned_f1": {
+          "Combined RF": 0.9827,
+          "Stateful-Only RF": 0.9839,
+          "Stateless-Only RF": 0.6706,
+          "Real Arpwatch": 0.9623,
+          "Coupled PCA(16) + RF": 0.6734,
+          "Decision Tree": 0.6708,
+          "Gradient Boosting": 0.6671,
+          "MLP (Neural Net)": 0.6742,
+          "Nystroem+LinearSVC": 0.4647,
+          "Logistic Regression": 0.671,
+          "Depth-1 Decision Stump": 0.6732
+        },
+        "pr_auc": {
+          "Combined RF": 0.9991,
+          "Stateful-Only RF": 0.9989,
+          "Stateless-Only RF": 0.7377,
+          "Real Arpwatch": 0.9902,
+          "Coupled PCA(16) + RF": 0.7443,
+          "Decision Tree": 0.7282,
+          "Gradient Boosting": 0.6756,
+          "MLP (Neural Net)": 0.7518,
+          "Nystroem+LinearSVC": 0.4838,
+          "Logistic Regression": 0.7174,
+          "Depth-1 Decision Stump": 0.6903
+        },
+        "normalized_lift": {
+          "Combined RF": 0.9982,
+          "Stateful-Only RF": 0.9978,
+          "Stateless-Only RF": 0.4676,
+          "Real Arpwatch": 0.9801,
+          "Coupled PCA(16) + RF": 0.4809,
+          "Decision Tree": 0.4483,
+          "Gradient Boosting": 0.3416,
+          "MLP (Neural Net)": 0.4962,
+          "Nystroem+LinearSVC": -0.0477,
+          "Logistic Regression": 0.4264,
+          "Depth-1 Decision Stump": 0.3714
+        },
+        "mcc": {
+          "Combined RF": 0.9657,
+          "Stateful-Only RF": 0.9683,
+          "Stateless-Only RF": 0.0837,
+          "Real Arpwatch": 0.923,
+          "Coupled PCA(16) + RF": 0.0267,
+          "Decision Tree": 0.0865,
+          "Gradient Boosting": -0.0393,
+          "MLP (Neural Net)": 0.0464,
+          "Nystroem+LinearSVC": -0.4163,
+          "Logistic Regression": 0.1802,
+          "Depth-1 Decision Stump": 0.0
+        }
+      },
+      {
+        "seed": 202,
+        "n_train": 26016,
+        "n_test": 6289,
+        "pi_train": 0.4828,
+        "pi_test": 0.5006,
+        "n_test_eps_clusters": 18,
+        "f1_trivial_all_pos": 0.6672,
+        "val_tuned_f1": {
+          "Combined RF": 0.9982,
+          "Stateful-Only RF": 0.9981,
+          "Stateless-Only RF": 0.6525,
+          "Real Arpwatch": 0.952,
+          "Coupled PCA(16) + RF": 0.6422,
+          "Decision Tree": 0.6069,
+          "Gradient Boosting": 0.6295,
+          "MLP (Neural Net)": 0.64,
+          "Nystroem+LinearSVC": 0.641,
+          "Logistic Regression": 0.6489,
+          "Depth-1 Decision Stump": 0.6672
+        },
+        "pr_auc": {
+          "Combined RF": 1.0,
+          "Stateful-Only RF": 1.0,
+          "Stateless-Only RF": 0.6469,
+          "Real Arpwatch": 0.9667,
+          "Coupled PCA(16) + RF": 0.501,
+          "Decision Tree": 0.7021,
+          "Gradient Boosting": 0.7045,
+          "MLP (Neural Net)": 0.462,
+          "Nystroem+LinearSVC": 0.4614,
+          "Logistic Regression": 0.4425,
+          "Depth-1 Decision Stump": 0.6567
+        },
+        "normalized_lift": {
+          "Combined RF": 0.9999,
+          "Stateful-Only RF": 0.9999,
+          "Stateless-Only RF": 0.2929,
+          "Real Arpwatch": 0.9333,
+          "Coupled PCA(16) + RF": 0.0008,
+          "Decision Tree": 0.4036,
+          "Gradient Boosting": 0.4083,
+          "MLP (Neural Net)": -0.0772,
+          "Nystroem+LinearSVC": -0.0783,
+          "Logistic Regression": -0.1161,
+          "Depth-1 Decision Stump": 0.3126
+        },
+        "mcc": {
+          "Combined RF": 0.9965,
+          "Stateful-Only RF": 0.9962,
+          "Stateless-Only RF": 0.0246,
+          "Real Arpwatch": 0.9037,
+          "Coupled PCA(16) + RF": 0.0194,
+          "Decision Tree": 0.2469,
+          "Gradient Boosting": 0.227,
+          "MLP (Neural Net)": -0.0674,
+          "Nystroem+LinearSVC": -0.0643,
+          "Logistic Regression": -0.1249,
+          "Depth-1 Decision Stump": 0.0
+        }
+      },
+      {
+        "seed": 303,
+        "n_train": 28644,
+        "n_test": 3661,
+        "pi_train": 0.486,
+        "pi_test": 0.4884,
+        "n_test_eps_clusters": 15,
+        "f1_trivial_all_pos": 0.6563,
+        "val_tuned_f1": {
+          "Combined RF": 0.9969,
+          "Stateful-Only RF": 0.9969,
+          "Stateless-Only RF": 0.6578,
+          "Real Arpwatch": 0.9334,
+          "Coupled PCA(16) + RF": 0.5836,
+          "Decision Tree": 0.5736,
+          "Gradient Boosting": 0.4479,
+          "MLP (Neural Net)": 0.6565,
+          "Nystroem+LinearSVC": 0.584,
+          "Logistic Regression": 0.5343,
+          "Depth-1 Decision Stump": 0.5728
+        },
+        "pr_auc": {
+          "Combined RF": 0.9998,
+          "Stateful-Only RF": 0.9998,
+          "Stateless-Only RF": 0.7038,
+          "Real Arpwatch": 0.9561,
+          "Coupled PCA(16) + RF": 0.6217,
+          "Decision Tree": 0.7082,
+          "Gradient Boosting": 0.6908,
+          "MLP (Neural Net)": 0.6206,
+          "Nystroem+LinearSVC": 0.6275,
+          "Logistic Regression": 0.453,
+          "Depth-1 Decision Stump": 0.6426
+        },
+        "normalized_lift": {
+          "Combined RF": 0.9996,
+          "Stateful-Only RF": 0.9997,
+          "Stateless-Only RF": 0.4211,
+          "Real Arpwatch": 0.9143,
+          "Coupled PCA(16) + RF": 0.2606,
+          "Decision Tree": 0.4296,
+          "Gradient Boosting": 0.3956,
+          "MLP (Neural Net)": 0.2584,
+          "Nystroem+LinearSVC": 0.2719,
+          "Logistic Regression": -0.0692,
+          "Depth-1 Decision Stump": 0.3015
+        },
+        "mcc": {
+          "Combined RF": 0.994,
+          "Stateful-Only RF": 0.994,
+          "Stateless-Only RF": 0.0842,
+          "Real Arpwatch": 0.8692,
+          "Coupled PCA(16) + RF": 0.0778,
+          "Decision Tree": 0.4366,
+          "Gradient Boosting": 0.3428,
+          "MLP (Neural Net)": 0.0751,
+          "Nystroem+LinearSVC": 0.0779,
+          "Logistic Regression": -0.0052,
+          "Depth-1 Decision Stump": 0.4118
+        }
+      },
+      {
+        "seed": 404,
+        "n_train": 28797,
+        "n_test": 3508,
+        "pi_train": 0.4945,
+        "pi_test": 0.4185,
+        "n_test_eps_clusters": 16,
+        "f1_trivial_all_pos": 0.59,
+        "val_tuned_f1": {
+          "Combined RF": 0.9973,
+          "Stateful-Only RF": 0.9956,
+          "Stateless-Only RF": 0.593,
+          "Real Arpwatch": 0.91,
+          "Coupled PCA(16) + RF": 0.5803,
+          "Decision Tree": 0.3807,
+          "Gradient Boosting": 0.306,
+          "MLP (Neural Net)": 0.5936,
+          "Nystroem+LinearSVC": 0.59,
+          "Logistic Regression": 0.5939,
+          "Depth-1 Decision Stump": 0.59
+        },
+        "pr_auc": {
+          "Combined RF": 0.9999,
+          "Stateful-Only RF": 1.0,
+          "Stateless-Only RF": 0.4239,
+          "Real Arpwatch": 0.9424,
+          "Coupled PCA(16) + RF": 0.3802,
+          "Decision Tree": 0.4815,
+          "Gradient Boosting": 0.4537,
+          "MLP (Neural Net)": 0.3842,
+          "Nystroem+LinearSVC": 0.4028,
+          "Logistic Regression": 0.3833,
+          "Depth-1 Decision Stump": 0.4887
+        },
+        "normalized_lift": {
+          "Combined RF": 0.9998,
+          "Stateful-Only RF": 0.9999,
+          "Stateless-Only RF": 0.0093,
+          "Real Arpwatch": 0.901,
+          "Coupled PCA(16) + RF": -0.0658,
+          "Decision Tree": 0.1084,
+          "Gradient Boosting": 0.0606,
+          "MLP (Neural Net)": -0.0589,
+          "Nystroem+LinearSVC": -0.0269,
+          "Logistic Regression": -0.0605,
+          "Depth-1 Decision Stump": 0.1208
+        },
+        "mcc": {
+          "Combined RF": 0.9953,
+          "Stateful-Only RF": 0.9924,
+          "Stateless-Only RF": 0.0719,
+          "Real Arpwatch": 0.846,
+          "Coupled PCA(16) + RF": 0.0339,
+          "Decision Tree": 0.2283,
+          "Gradient Boosting": 0.1045,
+          "MLP (Neural Net)": 0.0748,
+          "Nystroem+LinearSVC": 0.0,
+          "Logistic Regression": 0.0789,
+          "Depth-1 Decision Stump": 0.0
+        }
+      }
+    ],
+    "pr_auc_comparisons": {
+      "Combined RF__vs__Stateless-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.9997,
+        "mean_b": 0.5824,
+        "mean_delta": 0.4172,
+        "delta_95ci": [
+          0.312,
+          0.5381
+        ],
+        "effect_size_cohens_d": 2.618,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Real Arpwatch": {
+        "model_a": "Combined RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.9997,
+        "mean_b": 0.9404,
+        "mean_delta": 0.0592,
+        "delta_95ci": [
+          0.0243,
+          0.0863
+        ],
+        "effect_size_cohens_d": 1.0715,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Stateful-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateful-Only RF",
+        "mean_a": 0.9997,
+        "mean_b": 0.9997,
+        "mean_delta": 0.0,
+        "delta_95ci": [
+          -0.0005,
+          0.0
+        ],
+        "effect_size_cohens_d": 0.0763,
+        "p_raw": 0.339732,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.339732",
+        "p_holm": 0.339732,
+        "significant_holm_0.05": false
+      },
+      "Stateful-Only RF__vs__Stateless-Only RF": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.9997,
+        "mean_b": 0.5824,
+        "mean_delta": 0.4172,
+        "delta_95ci": [
+          0.3121,
+          0.5381
+        ],
+        "effect_size_cohens_d": 2.617,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateful-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.9997,
+        "mean_b": 0.9404,
+        "mean_delta": 0.0592,
+        "delta_95ci": [
+          0.0244,
+          0.0866
+        ],
+        "effect_size_cohens_d": 1.0704,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateless-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.5824,
+        "mean_b": 0.9404,
+        "mean_delta": -0.358,
+        "delta_95ci": [
+          -0.4876,
+          -0.2554
+        ],
+        "effect_size_cohens_d": -2.9881,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Combined RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.9997,
+        "mean_b": 0.5252,
+        "mean_delta": 0.4745,
+        "delta_95ci": [
+          0.3264,
+          0.5688
+        ],
+        "effect_size_cohens_d": 2.9913,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Decision Tree": {
+        "model_a": "Combined RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.9997,
+        "mean_b": 0.6106,
+        "mean_delta": 0.389,
+        "delta_95ci": [
+          0.2945,
+          0.5103
+        ],
+        "effect_size_cohens_d": 2.7515,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Gradient Boosting": {
+        "model_a": "Combined RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.9997,
+        "mean_b": 0.5878,
+        "mean_delta": 0.4119,
+        "delta_95ci": [
+          0.3065,
+          0.5264
+        ],
+        "effect_size_cohens_d": 2.9119,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__MLP (Neural Net)": {
+        "model_a": "Combined RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.9997,
+        "mean_b": 0.52,
+        "mean_delta": 0.4797,
+        "delta_95ci": [
+          0.33,
+          0.571
+        ],
+        "effect_size_cohens_d": 2.9582,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Combined RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.9997,
+        "mean_b": 0.4754,
+        "mean_delta": 0.5242,
+        "delta_95ci": [
+          0.3431,
+          0.5816
+        ],
+        "effect_size_cohens_d": 5.6773,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Logistic Regression": {
+        "model_a": "Combined RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.9997,
+        "mean_b": 0.4828,
+        "mean_delta": 0.5169,
+        "delta_95ci": [
+          0.3631,
+          0.5927
+        ],
+        "effect_size_cohens_d": 3.8522,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Combined RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.9997,
+        "mean_b": 0.5819,
+        "mean_delta": 0.4178,
+        "delta_95ci": [
+          0.3122,
+          0.531
+        ],
+        "effect_size_cohens_d": 3.6458,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      }
+    },
+    "mcc_comparisons": {
+      "Combined RF__vs__Stateless-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.9866,
+        "mean_b": 0.0469,
+        "mean_delta": 0.9397,
+        "delta_95ci": [
+          0.8131,
+          0.9942
+        ],
+        "effect_size_cohens_d": 18.222,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Real Arpwatch": {
+        "model_a": "Combined RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.9866,
+        "mean_b": 0.8748,
+        "mean_delta": 0.1119,
+        "delta_95ci": [
+          0.0861,
+          0.2272
+        ],
+        "effect_size_cohens_d": 2.4779,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Stateful-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateful-Only RF",
+        "mean_a": 0.9866,
+        "mean_b": 0.9868,
+        "mean_delta": -0.0002,
+        "delta_95ci": [
+          -0.0064,
+          0.0075
+        ],
+        "effect_size_cohens_d": -0.0931,
+        "p_raw": 0.936013,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.936013",
+        "p_holm": 0.936013,
+        "significant_holm_0.05": false
+      },
+      "Stateful-Only RF__vs__Stateless-Only RF": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.9868,
+        "mean_b": 0.0469,
+        "mean_delta": 0.9399,
+        "delta_95ci": [
+          0.813,
+          0.9943
+        ],
+        "effect_size_cohens_d": 18.1908,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateful-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.9868,
+        "mean_b": 0.8748,
+        "mean_delta": 0.1121,
+        "delta_95ci": [
+          0.0879,
+          0.2218
+        ],
+        "effect_size_cohens_d": 2.5476,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateless-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.0469,
+        "mean_b": 0.8748,
+        "mean_delta": -0.8278,
+        "delta_95ci": [
+          -0.8886,
+          -0.6223
+        ],
+        "effect_size_cohens_d": -17.8429,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Combined RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.9866,
+        "mean_b": 0.013,
+        "mean_delta": 0.9737,
+        "delta_95ci": [
+          0.8131,
+          1.0306
+        ],
+        "effect_size_cohens_d": 15.9778,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Decision Tree": {
+        "model_a": "Combined RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.9866,
+        "mean_b": 0.1833,
+        "mean_delta": 0.8034,
+        "delta_95ci": [
+          0.6962,
+          0.9185
+        ],
+        "effect_size_cohens_d": 4.3212,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Gradient Boosting": {
+        "model_a": "Combined RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.9866,
+        "mean_b": 0.1159,
+        "mean_delta": 0.8707,
+        "delta_95ci": [
+          0.7691,
+          1.0171
+        ],
+        "effect_size_cohens_d": 5.3848,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__MLP (Neural Net)": {
+        "model_a": "Combined RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.9866,
+        "mean_b": 0.0036,
+        "mean_delta": 0.983,
+        "delta_95ci": [
+          0.8725,
+          1.0421
+        ],
+        "effect_size_cohens_d": 11.2374,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Combined RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.9866,
+        "mean_b": -0.0916,
+        "mean_delta": 1.0782,
+        "delta_95ci": [
+          0.8903,
+          1.131
+        ],
+        "effect_size_cohens_d": 6.0399,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Logistic Regression": {
+        "model_a": "Combined RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.9866,
+        "mean_b": 0.009,
+        "mean_delta": 0.9777,
+        "delta_95ci": [
+          0.8282,
+          1.0792
+        ],
+        "effect_size_cohens_d": 7.4155,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Combined RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.9866,
+        "mean_b": 0.0824,
+        "mean_delta": 0.9043,
+        "delta_95ci": [
+          0.8691,
+          0.9671
+        ],
+        "effect_size_cohens_d": 5.0102,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      }
+    },
+    "val_tuned_f1_comparisons": {
+      "Combined RF__vs__Stateless-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.9928,
+        "mean_b": 0.6209,
+        "mean_delta": 0.3719,
+        "delta_95ci": [
+          0.28,
+          0.4355
+        ],
+        "effect_size_cohens_d": 6.3235,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Real Arpwatch": {
+        "model_a": "Combined RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.9928,
+        "mean_b": 0.9312,
+        "mean_delta": 0.0616,
+        "delta_95ci": [
+          0.0467,
+          0.1028
+        ],
+        "effect_size_cohens_d": 2.0959,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Stateful-Only RF": {
+        "model_a": "Combined RF",
+        "model_b": "Stateful-Only RF",
+        "mean_a": 0.9928,
+        "mean_b": 0.9929,
+        "mean_delta": -0.0001,
+        "delta_95ci": [
+          -0.0035,
+          0.0037
+        ],
+        "effect_size_cohens_d": -0.0617,
+        "p_raw": 0.868426,
+        "p_raw_at_resolution_floor": false,
+        "p_raw_reporting": "p = 0.868426",
+        "p_holm": 0.868426,
+        "significant_holm_0.05": false
+      },
+      "Stateful-Only RF__vs__Stateless-Only RF": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Stateless-Only RF",
+        "mean_a": 0.9929,
+        "mean_b": 0.6209,
+        "mean_delta": 0.372,
+        "delta_95ci": [
+          0.2812,
+          0.4344
+        ],
+        "effect_size_cohens_d": 6.3396,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateful-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateful-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.9929,
+        "mean_b": 0.9312,
+        "mean_delta": 0.0617,
+        "delta_95ci": [
+          0.0476,
+          0.1001
+        ],
+        "effect_size_cohens_d": 2.1346,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Stateless-Only RF__vs__Real Arpwatch": {
+        "model_a": "Stateless-Only RF",
+        "model_b": "Real Arpwatch",
+        "mean_a": 0.6209,
+        "mean_b": 0.9312,
+        "mean_delta": -0.3102,
+        "delta_95ci": [
+          -0.3711,
+          -0.205
+        ],
+        "effect_size_cohens_d": -8.8036,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Coupled PCA(16) + RF": {
+        "model_a": "Combined RF",
+        "model_b": "Coupled PCA(16) + RF",
+        "mean_a": 0.9928,
+        "mean_b": 0.5928,
+        "mean_delta": 0.4,
+        "delta_95ci": [
+          0.3108,
+          0.5028
+        ],
+        "effect_size_cohens_d": 5.4499,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Decision Tree": {
+        "model_a": "Combined RF",
+        "model_b": "Decision Tree",
+        "mean_a": 0.9928,
+        "mean_b": 0.5566,
+        "mean_delta": 0.4362,
+        "delta_95ci": [
+          0.2886,
+          0.5777
+        ],
+        "effect_size_cohens_d": 3.8948,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Gradient Boosting": {
+        "model_a": "Combined RF",
+        "model_b": "Gradient Boosting",
+        "mean_a": 0.9928,
+        "mean_b": 0.5209,
+        "mean_delta": 0.4719,
+        "delta_95ci": [
+          0.3299,
+          0.6041
+        ],
+        "effect_size_cohens_d": 3.1372,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__MLP (Neural Net)": {
+        "model_a": "Combined RF",
+        "model_b": "MLP (Neural Net)",
+        "mean_a": 0.9928,
+        "mean_b": 0.6158,
+        "mean_delta": 0.3771,
+        "delta_95ci": [
+          0.289,
+          0.438
+        ],
+        "effect_size_cohens_d": 5.8532,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Nystroem+LinearSVC": {
+        "model_a": "Combined RF",
+        "model_b": "Nystroem+LinearSVC",
+        "mean_a": 0.9928,
+        "mean_b": 0.5637,
+        "mean_delta": 0.4291,
+        "delta_95ci": [
+          0.3393,
+          0.5116
+        ],
+        "effect_size_cohens_d": 7.1881,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Logistic Regression": {
+        "model_a": "Combined RF",
+        "model_b": "Logistic Regression",
+        "mean_a": 0.9928,
+        "mean_b": 0.5998,
+        "mean_delta": 0.393,
+        "delta_95ci": [
+          0.3046,
+          0.5017
+        ],
+        "effect_size_cohens_d": 6.3148,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      },
+      "Combined RF__vs__Depth-1 Decision Stump": {
+        "model_a": "Combined RF",
+        "model_b": "Depth-1 Decision Stump",
+        "mean_a": 0.9928,
+        "mean_b": 0.6147,
+        "mean_delta": 0.3781,
+        "delta_95ci": [
+          0.2726,
+          0.4775
+        ],
+        "effect_size_cohens_d": 7.0426,
+        "p_raw": 0.0002,
+        "p_raw_at_resolution_floor": true,
+        "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+        "p_holm": 0.002599,
+        "significant_holm_0.05": true,
+        "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+      }
+    }
+  }
+}

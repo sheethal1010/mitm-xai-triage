@@ -1,0 +1,1043 @@
+{
+  "schema_version": "v5_ieee",
+  "systems_evaluated": [
+    "System A",
+    "System B",
+    "System C",
+    "System D",
+    "System E"
+  ],
+  "claims": {
+    "System A": {
+      "stage1_naive": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System A",
+          "Stage_prefix": "Stage 1:"
+        },
+        "n_train": 9260,
+        "n_test": 3969,
+        "pi_test": 0.093,
+        "pr_auc": 1.0,
+        "raw_lift": 0.907,
+        "normalized_lift": 1.0,
+        "mcc": 1.0,
+        "f1_val_tuned": 1.0,
+        "f1_trivial_all_pos": 0.1701
+      },
+      "stage2_stripped": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System A",
+          "Stage_prefix": "Stage 2:"
+        },
+        "n_train": 9260,
+        "n_test": 3969,
+        "pi_test": 0.093,
+        "pr_auc": 1.0,
+        "raw_lift": 0.907,
+        "normalized_lift": 1.0,
+        "mcc": 1.0,
+        "f1_val_tuned": 1.0,
+        "f1_trivial_all_pos": 0.1701
+      },
+      "stage3_exact_group": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System A",
+          "Stage_prefix": "Stage 3:"
+        },
+        "n_train": 9546,
+        "n_test": 3683,
+        "pi_test": 0.0331,
+        "pr_auc": 0.9977,
+        "raw_lift": 0.9646,
+        "normalized_lift": 0.9976,
+        "mcc": 0.9743,
+        "f1_val_tuned": 0.9748,
+        "f1_trivial_all_pos": 0.0641
+      },
+      "stage3b_size_matched": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System A",
+          "Stage_prefix": "Stage 3b:"
+        },
+        "n_train": 9260,
+        "n_test": 3683,
+        "pi_test": 0.0331,
+        "pr_auc": 0.9988,
+        "raw_lift": 0.9657,
+        "normalized_lift": 0.9988,
+        "mcc": 0.97,
+        "f1_val_tuned": 0.9707,
+        "f1_trivial_all_pos": 0.0641
+      },
+      "stage4_eps_0_01": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System A",
+          "Stage_prefix": "Stage 4:"
+        },
+        "n_train": 9260,
+        "n_test": 579,
+        "pi_test": 0.0276,
+        "pr_auc": 0.9779,
+        "raw_lift": 0.9503,
+        "normalized_lift": 0.9773,
+        "mcc": 0.7483,
+        "f1_val_tuned": 0.7407,
+        "f1_trivial_all_pos": 0.0538
+      },
+      "stage5_shortcut_ablated": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System A",
+          "Stage_prefix": "Stage 5:"
+        },
+        "n_train": 9260,
+        "n_test": 579,
+        "pi_test": 0.0276,
+        "pr_auc": 0.6354,
+        "raw_lift": 0.6077,
+        "normalized_lift": 0.625,
+        "mcc": 0.7483,
+        "f1_val_tuned": 0.7407,
+        "f1_trivial_all_pos": 0.0538
+      },
+      "stateful_stage4_recovery": {
+        "source_file": "results/stateful_cross_dataset_v5.json",
+        "key_path": "System A.stage4_eps_0_01",
+        "stateful_available": true,
+        "provenance_category": "capture_level_arp_protocol",
+        "stateless_pr_auc": 0.9779,
+        "stateless_norm_lift": 0.9773,
+        "stateless_mcc": 0.7483,
+        "stateful_pr_auc": 0.3556,
+        "stateful_norm_lift": 0.3372,
+        "combined_pr_auc": 0.9779,
+        "combined_norm_lift": 0.9773,
+        "combined_mcc": 0.7483,
+        "real_arpwatch_pr_auc": 0.0276,
+        "real_arpwatch_norm_lift": 0.0,
+        "real_arpwatch_mcc": 0.0
+      },
+      "bootstrap_v5_headline": {
+        "source_file": "results/bootstrap_v5.json",
+        "key_path": "System A",
+        "best_model_label": "Combined RF",
+        "n_bootstrap": 5000,
+        "combined_vs_stateless_pr_auc": {
+          "model_a": "Combined RF",
+          "model_b": "Stateless-Only RF",
+          "mean_a": 0.9956,
+          "mean_b": 0.9917,
+          "mean_delta": 0.0039,
+          "delta_95ci": [
+            0.0,
+            0.0381
+          ],
+          "effect_size_cohens_d": 0.4472,
+          "p_raw": 1.0,
+          "p_raw_at_resolution_floor": false,
+          "p_raw_reporting": "p = 1.000000",
+          "p_holm": 1.0,
+          "significant_holm_0.05": false
+        },
+        "combined_vs_arpwatch_pr_auc": {
+          "model_a": "Combined RF",
+          "model_b": "Real Arpwatch",
+          "mean_a": 0.9956,
+          "mean_b": 0.0218,
+          "mean_delta": 0.9738,
+          "delta_95ci": [
+            0.3935,
+            0.9881
+          ],
+          "effect_size_cohens_d": 36.625,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        },
+        "combined_vs_stateless_mcc": {
+          "model_a": "Combined RF",
+          "model_b": "Stateless-Only RF",
+          "mean_a": 0.8956,
+          "mean_b": 0.9017,
+          "mean_delta": -0.0061,
+          "delta_95ci": [
+            -0.0371,
+            0.0
+          ],
+          "effect_size_cohens_d": -0.4472,
+          "p_raw": 0.927614,
+          "p_raw_at_resolution_floor": false,
+          "p_raw_reporting": "p = 0.927614",
+          "p_holm": 1.0,
+          "significant_holm_0.05": false
+        },
+        "combined_vs_arpwatch_val_f1": {
+          "model_a": "Combined RF",
+          "model_b": "Real Arpwatch",
+          "mean_a": 0.8881,
+          "mean_b": 0.0,
+          "mean_delta": 0.8881,
+          "delta_95ci": [
+            0.3333,
+            0.9754
+          ],
+          "effect_size_cohens_d": 5.7734,
+          "p_raw": 0.0006,
+          "p_raw_at_resolution_floor": false,
+          "p_raw_reporting": "p = 0.000600",
+          "p_holm": 0.007199,
+          "significant_holm_0.05": true
+        }
+      },
+      "retrieval_fidelity": {
+        "source_file": "results/retrieval_diagnostics.json",
+        "key_path": "System A",
+        "stage3_hnsw_recall_at_3_tie_aware": 0.9582,
+        "stage3_raw_vs_pca_jaccard": 0.3141,
+        "stage4_mitm_p_at_1": 0.625,
+        "stage4_median_nn_dist_scaled": 2.567392
+      },
+      "end_to_end_latency": {
+        "source_file": "results/system_hardware.json",
+        "key_path": "end_to_end_latency_ms.System A",
+        "single_alert_total_ms": 47.8871,
+        "batch_per_alert_ms": 0.4368
+      }
+    },
+    "System B": {
+      "stage1_naive": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System B",
+          "Stage_prefix": "Stage 1:"
+        },
+        "n_train": 48473,
+        "n_test": 20775,
+        "pi_test": 0.4974,
+        "pr_auc": 0.9987,
+        "raw_lift": 0.5013,
+        "normalized_lift": 0.9975,
+        "mcc": 0.9628,
+        "f1_val_tuned": 0.9814,
+        "f1_trivial_all_pos": 0.6643
+      },
+      "stage2_stripped": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System B",
+          "Stage_prefix": "Stage 2:"
+        },
+        "n_train": 48473,
+        "n_test": 20775,
+        "pi_test": 0.4974,
+        "pr_auc": 0.9893,
+        "raw_lift": 0.4919,
+        "normalized_lift": 0.9786,
+        "mcc": 0.8978,
+        "f1_val_tuned": 0.9486,
+        "f1_trivial_all_pos": 0.6643
+      },
+      "stage3_exact_group": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System B",
+          "Stage_prefix": "Stage 3:"
+        },
+        "n_train": 49291,
+        "n_test": 19957,
+        "pi_test": 0.4743,
+        "pr_auc": 0.9893,
+        "raw_lift": 0.5149,
+        "normalized_lift": 0.9796,
+        "mcc": 0.9007,
+        "f1_val_tuned": 0.9466,
+        "f1_trivial_all_pos": 0.6434
+      },
+      "stage3b_size_matched": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System B",
+          "Stage_prefix": "Stage 3b:"
+        },
+        "n_train": 48474,
+        "n_test": 19957,
+        "pi_test": 0.4743,
+        "pr_auc": 0.9886,
+        "raw_lift": 0.5143,
+        "normalized_lift": 0.9784,
+        "mcc": 0.9015,
+        "f1_val_tuned": 0.948,
+        "f1_trivial_all_pos": 0.6434
+      },
+      "stage4_eps_0_01": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System B",
+          "Stage_prefix": "Stage 4:"
+        },
+        "n_train": 48474,
+        "n_test": 12026,
+        "pi_test": 0.2453,
+        "pr_auc": 0.8309,
+        "raw_lift": 0.5856,
+        "normalized_lift": 0.776,
+        "mcc": 0.5887,
+        "f1_val_tuned": 0.5957,
+        "f1_trivial_all_pos": 0.394
+      },
+      "stage5_shortcut_ablated": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System B",
+          "Stage_prefix": "Stage 5:"
+        },
+        "n_train": 48474,
+        "n_test": 12026,
+        "pi_test": 0.2453,
+        "pr_auc": 0.6756,
+        "raw_lift": 0.4303,
+        "normalized_lift": 0.5702,
+        "mcc": 0.4324,
+        "f1_val_tuned": 0.4168,
+        "f1_trivial_all_pos": 0.394
+      },
+      "stateful_stage4_recovery": {
+        "source_file": "results/stateful_cross_dataset_v5.json",
+        "key_path": "System B.stage4_eps_0_01",
+        "stateful_available": true,
+        "provenance_category": "true_l2_mac_ip",
+        "stateless_pr_auc": 0.8309,
+        "stateless_norm_lift": 0.776,
+        "stateless_mcc": 0.5887,
+        "stateful_pr_auc": 0.8975,
+        "stateful_norm_lift": 0.8642,
+        "combined_pr_auc": 0.9257,
+        "combined_norm_lift": 0.9015,
+        "combined_mcc": 0.6399,
+        "real_arpwatch_pr_auc": 0.4015,
+        "real_arpwatch_norm_lift": 0.2069,
+        "real_arpwatch_mcc": 0.3494
+      },
+      "bootstrap_v5_headline": {
+        "source_file": "results/bootstrap_v5.json",
+        "key_path": "System B",
+        "best_model_label": "Combined RF",
+        "n_bootstrap": 5000,
+        "combined_vs_stateless_pr_auc": {
+          "model_a": "Combined RF",
+          "model_b": "Stateless-Only RF",
+          "mean_a": 0.8581,
+          "mean_b": 0.773,
+          "mean_delta": 0.0851,
+          "delta_95ci": [
+            0.0462,
+            0.1514
+          ],
+          "effect_size_cohens_d": 1.1648,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        },
+        "combined_vs_arpwatch_pr_auc": {
+          "model_a": "Combined RF",
+          "model_b": "Real Arpwatch",
+          "mean_a": 0.8581,
+          "mean_b": 0.5049,
+          "mean_delta": 0.3531,
+          "delta_95ci": [
+            0.2671,
+            0.5723
+          ],
+          "effect_size_cohens_d": 1.8185,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        },
+        "combined_vs_stateless_mcc": {
+          "model_a": "Combined RF",
+          "model_b": "Stateless-Only RF",
+          "mean_a": 0.619,
+          "mean_b": 0.4202,
+          "mean_delta": 0.1988,
+          "delta_95ci": [
+            0.0755,
+            0.3166
+          ],
+          "effect_size_cohens_d": 1.3211,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        },
+        "combined_vs_arpwatch_val_f1": {
+          "model_a": "Combined RF",
+          "model_b": "Real Arpwatch",
+          "mean_a": 0.7358,
+          "mean_b": 0.4842,
+          "mean_delta": 0.2516,
+          "delta_95ci": [
+            0.1532,
+            0.4564
+          ],
+          "effect_size_cohens_d": 0.982,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        }
+      },
+      "retrieval_fidelity": {
+        "source_file": "results/retrieval_diagnostics.json",
+        "key_path": "System B",
+        "stage3_hnsw_recall_at_3_tie_aware": 0.9183,
+        "stage3_raw_vs_pca_jaccard": 0.4299,
+        "stage4_mitm_p_at_1": 0.662,
+        "stage4_median_nn_dist_scaled": 0.051527
+      },
+      "end_to_end_latency": {
+        "source_file": "results/system_hardware.json",
+        "key_path": "end_to_end_latency_ms.System B",
+        "single_alert_total_ms": 229.4191,
+        "batch_per_alert_ms": 211.6388
+      }
+    },
+    "System C": {
+      "stage1_naive": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System C",
+          "Stage_prefix": "Stage 1:"
+        },
+        "n_train": 35000,
+        "n_test": 15000,
+        "pi_test": 0.5,
+        "pr_auc": 0.9884,
+        "raw_lift": 0.4884,
+        "normalized_lift": 0.9768,
+        "mcc": 0.8797,
+        "f1_val_tuned": 0.9394,
+        "f1_trivial_all_pos": 0.6667
+      },
+      "stage2_stripped": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System C",
+          "Stage_prefix": "Stage 2:"
+        },
+        "n_train": 35000,
+        "n_test": 15000,
+        "pi_test": 0.5,
+        "pr_auc": 0.9884,
+        "raw_lift": 0.4884,
+        "normalized_lift": 0.9768,
+        "mcc": 0.8797,
+        "f1_val_tuned": 0.9394,
+        "f1_trivial_all_pos": 0.6667
+      },
+      "stage3_exact_group": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System C",
+          "Stage_prefix": "Stage 3:"
+        },
+        "n_train": 35000,
+        "n_test": 15000,
+        "pi_test": 0.5,
+        "pr_auc": 0.9884,
+        "raw_lift": 0.4884,
+        "normalized_lift": 0.9769,
+        "mcc": 0.8797,
+        "f1_val_tuned": 0.9395,
+        "f1_trivial_all_pos": 0.6667
+      },
+      "stage3b_size_matched": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System C",
+          "Stage_prefix": "Stage 3b:"
+        },
+        "n_train": 35000,
+        "n_test": 15000,
+        "pi_test": 0.5,
+        "pr_auc": 0.9884,
+        "raw_lift": 0.4884,
+        "normalized_lift": 0.9769,
+        "mcc": 0.8797,
+        "f1_val_tuned": 0.9395,
+        "f1_trivial_all_pos": 0.6667
+      },
+      "stage4_eps_0_01": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System C",
+          "Stage_prefix": "Stage 4:"
+        },
+        "n_train": 35000,
+        "n_test": 14865,
+        "pi_test": 0.496,
+        "pr_auc": 0.9877,
+        "raw_lift": 0.4917,
+        "normalized_lift": 0.9757,
+        "mcc": 0.878,
+        "f1_val_tuned": 0.9378,
+        "f1_trivial_all_pos": 0.6631
+      },
+      "stage5_shortcut_ablated": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System C",
+          "Stage_prefix": "Stage 5:"
+        },
+        "n_train": 35000,
+        "n_test": 14865,
+        "pi_test": 0.496,
+        "pr_auc": 0.9861,
+        "raw_lift": 0.4901,
+        "normalized_lift": 0.9724,
+        "mcc": 0.8697,
+        "f1_val_tuned": 0.9347,
+        "f1_trivial_all_pos": 0.6631
+      },
+      "stateful_stage4_recovery": {
+        "source_file": "results/stateful_cross_dataset_v5.json",
+        "key_path": "System C.stage4_eps_0_01",
+        "stateful_available": false,
+        "provenance_category": "identifier_free",
+        "stateless_pr_auc": 0.9877,
+        "stateless_norm_lift": 0.9757,
+        "stateless_mcc": 0.878,
+        "stateful_pr_auc": null,
+        "stateful_norm_lift": null,
+        "combined_pr_auc": null,
+        "combined_norm_lift": null,
+        "combined_mcc": null,
+        "real_arpwatch_pr_auc": null,
+        "real_arpwatch_norm_lift": null,
+        "real_arpwatch_mcc": null
+      },
+      "bootstrap_v5_headline": {
+        "source_file": "results/bootstrap_v5.json",
+        "key_path": "System C",
+        "best_model_label": "Stateless-Only RF",
+        "n_bootstrap": 5000,
+        "combined_vs_stateless_pr_auc": null,
+        "combined_vs_arpwatch_pr_auc": null,
+        "combined_vs_stateless_mcc": null,
+        "combined_vs_arpwatch_val_f1": null
+      },
+      "retrieval_fidelity": {
+        "source_file": "results/retrieval_diagnostics.json",
+        "key_path": "System C",
+        "stage3_hnsw_recall_at_3_tie_aware": 0.9961,
+        "stage3_raw_vs_pca_jaccard": 0.454,
+        "stage4_mitm_p_at_1": 0.7367,
+        "stage4_median_nn_dist_scaled": 0.481103
+      },
+      "end_to_end_latency": {
+        "source_file": "results/system_hardware.json",
+        "key_path": "end_to_end_latency_ms.System C",
+        "single_alert_total_ms": 288.0091,
+        "batch_per_alert_ms": 232.0222
+      }
+    },
+    "System D": {
+      "stage1_naive": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System D",
+          "Stage_prefix": "Stage 1:"
+        },
+        "n_train": 18230,
+        "n_test": 7813,
+        "pi_test": 0.0401,
+        "pr_auc": 1.0,
+        "raw_lift": 0.9599,
+        "normalized_lift": 1.0,
+        "mcc": 0.9967,
+        "f1_val_tuned": 0.9968,
+        "f1_trivial_all_pos": 0.077
+      },
+      "stage2_stripped": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System D",
+          "Stage_prefix": "Stage 2:"
+        },
+        "n_train": 18230,
+        "n_test": 7813,
+        "pi_test": 0.0401,
+        "pr_auc": 0.9884,
+        "raw_lift": 0.9483,
+        "normalized_lift": 0.9879,
+        "mcc": 0.948,
+        "f1_val_tuned": 0.9501,
+        "f1_trivial_all_pos": 0.077
+      },
+      "stage3_exact_group": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System D",
+          "Stage_prefix": "Stage 3:"
+        },
+        "n_train": 20922,
+        "n_test": 5121,
+        "pi_test": 0.0457,
+        "pr_auc": 0.9829,
+        "raw_lift": 0.9372,
+        "normalized_lift": 0.9821,
+        "mcc": 0.9426,
+        "f1_val_tuned": 0.9446,
+        "f1_trivial_all_pos": 0.0874
+      },
+      "stage3b_size_matched": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System D",
+          "Stage_prefix": "Stage 3b:"
+        },
+        "n_train": 18230,
+        "n_test": 5121,
+        "pi_test": 0.0457,
+        "pr_auc": 0.9802,
+        "raw_lift": 0.9345,
+        "normalized_lift": 0.9793,
+        "mcc": 0.9426,
+        "f1_val_tuned": 0.9446,
+        "f1_trivial_all_pos": 0.0874
+      },
+      "stage4_eps_0_01": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System D",
+          "Stage_prefix": "Stage 4:"
+        },
+        "n_train": 18230,
+        "n_test": 603,
+        "pi_test": 0.1177,
+        "pr_auc": 0.9108,
+        "raw_lift": 0.7931,
+        "normalized_lift": 0.8989,
+        "mcc": 0.881,
+        "f1_val_tuned": 0.8917,
+        "f1_trivial_all_pos": 0.2107
+      },
+      "stage5_shortcut_ablated": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System D",
+          "Stage_prefix": "Stage 5:"
+        },
+        "n_train": 18230,
+        "n_test": 603,
+        "pi_test": 0.1177,
+        "pr_auc": 0.9125,
+        "raw_lift": 0.7948,
+        "normalized_lift": 0.9008,
+        "mcc": 0.881,
+        "f1_val_tuned": 0.8917,
+        "f1_trivial_all_pos": 0.2107
+      },
+      "stateful_stage4_recovery": {
+        "source_file": "results/stateful_cross_dataset_v5.json",
+        "key_path": "System D.stage4_eps_0_01",
+        "stateful_available": true,
+        "provenance_category": "host_ip_fanin_fanout",
+        "stateless_pr_auc": 0.9108,
+        "stateless_norm_lift": 0.8989,
+        "stateless_mcc": 0.881,
+        "stateful_pr_auc": 0.9703,
+        "stateful_norm_lift": 0.9664,
+        "combined_pr_auc": 0.9979,
+        "combined_norm_lift": 0.9976,
+        "combined_mcc": 0.9274,
+        "real_arpwatch_pr_auc": 0.9367,
+        "real_arpwatch_norm_lift": 0.9282,
+        "real_arpwatch_mcc": 0.8796
+      },
+      "bootstrap_v5_headline": {
+        "source_file": "results/bootstrap_v5.json",
+        "key_path": "System D",
+        "best_model_label": "Combined RF",
+        "n_bootstrap": 5000,
+        "combined_vs_stateless_pr_auc": {
+          "model_a": "Combined RF",
+          "model_b": "Stateless-Only RF",
+          "mean_a": 0.9944,
+          "mean_b": 0.8965,
+          "mean_delta": 0.0979,
+          "delta_95ci": [
+            0.0506,
+            0.1565
+          ],
+          "effect_size_cohens_d": 1.9297,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        },
+        "combined_vs_arpwatch_pr_auc": {
+          "model_a": "Combined RF",
+          "model_b": "Real Arpwatch",
+          "mean_a": 0.9944,
+          "mean_b": 0.8665,
+          "mean_delta": 0.1279,
+          "delta_95ci": [
+            0.068,
+            0.1802
+          ],
+          "effect_size_cohens_d": 2.3564,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        },
+        "combined_vs_stateless_mcc": {
+          "model_a": "Combined RF",
+          "model_b": "Stateless-Only RF",
+          "mean_a": 0.9497,
+          "mean_b": 0.8639,
+          "mean_delta": 0.0858,
+          "delta_95ci": [
+            0.0493,
+            0.1302
+          ],
+          "effect_size_cohens_d": 1.4265,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        },
+        "combined_vs_arpwatch_val_f1": {
+          "model_a": "Combined RF",
+          "model_b": "Real Arpwatch",
+          "mean_a": 0.952,
+          "mean_b": 0.7925,
+          "mean_delta": 0.1595,
+          "delta_95ci": [
+            0.0873,
+            0.2361
+          ],
+          "effect_size_cohens_d": 1.6631,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        }
+      },
+      "retrieval_fidelity": {
+        "source_file": "results/retrieval_diagnostics.json",
+        "key_path": "System D",
+        "stage3_hnsw_recall_at_3_tie_aware": 0.9598,
+        "stage3_raw_vs_pca_jaccard": 0.5332,
+        "stage4_mitm_p_at_1": 0.8592,
+        "stage4_median_nn_dist_scaled": 0.052734
+      },
+      "end_to_end_latency": {
+        "source_file": "results/system_hardware.json",
+        "key_path": "end_to_end_latency_ms.System D",
+        "single_alert_total_ms": 49.5425,
+        "batch_per_alert_ms": 13.011
+      }
+    },
+    "System E": {
+      "stage1_naive": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System E",
+          "Stage_prefix": "Stage 1:"
+        },
+        "n_train": 22613,
+        "n_test": 9692,
+        "pi_test": 0.4863,
+        "pr_auc": 0.9876,
+        "raw_lift": 0.5013,
+        "normalized_lift": 0.9758,
+        "mcc": 0.8846,
+        "f1_val_tuned": 0.9403,
+        "f1_trivial_all_pos": 0.6544
+      },
+      "stage2_stripped": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System E",
+          "Stage_prefix": "Stage 2:"
+        },
+        "n_train": 22613,
+        "n_test": 9692,
+        "pi_test": 0.4863,
+        "pr_auc": 0.7242,
+        "raw_lift": 0.2379,
+        "normalized_lift": 0.4632,
+        "mcc": 0.1164,
+        "f1_val_tuned": 0.6594,
+        "f1_trivial_all_pos": 0.6544
+      },
+      "stage3_exact_group": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System E",
+          "Stage_prefix": "Stage 3:"
+        },
+        "n_train": 29813,
+        "n_test": 2492,
+        "pi_test": 0.3989,
+        "pr_auc": 0.3999,
+        "raw_lift": 0.001,
+        "normalized_lift": 0.0017,
+        "mcc": -0.0296,
+        "f1_val_tuned": 0.5308,
+        "f1_trivial_all_pos": 0.5703
+      },
+      "stage3b_size_matched": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System E",
+          "Stage_prefix": "Stage 3b:"
+        },
+        "n_train": 22614,
+        "n_test": 2492,
+        "pi_test": 0.3989,
+        "pr_auc": 0.4069,
+        "raw_lift": 0.008,
+        "normalized_lift": 0.0133,
+        "mcc": -0.0786,
+        "f1_val_tuned": 0.4895,
+        "f1_trivial_all_pos": 0.5703
+      },
+      "stage4_eps_0_01": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System E",
+          "Stage_prefix": "Stage 4:"
+        },
+        "n_train": 22614,
+        "n_test": 2492,
+        "pi_test": 0.3989,
+        "pr_auc": 0.4069,
+        "raw_lift": 0.008,
+        "normalized_lift": 0.0133,
+        "mcc": -0.0786,
+        "f1_val_tuned": 0.4895,
+        "f1_trivial_all_pos": 0.5703
+      },
+      "stage5_shortcut_ablated": {
+        "source_file": "results/table_cross_dataset_audit_v5.csv",
+        "filter": {
+          "System": "System E",
+          "Stage_prefix": "Stage 5:"
+        },
+        "n_train": 22614,
+        "n_test": 2492,
+        "pi_test": 0.3989,
+        "pr_auc": 0.3834,
+        "raw_lift": -0.0154,
+        "normalized_lift": -0.0257,
+        "mcc": -0.0786,
+        "f1_val_tuned": 0.4895,
+        "f1_trivial_all_pos": 0.5703
+      },
+      "stateful_stage4_recovery": {
+        "source_file": "results/stateful_cross_dataset_v5.json",
+        "key_path": "System E.stage4_eps_0_01",
+        "stateful_available": true,
+        "provenance_category": "true_l2_mac_ip",
+        "stateless_pr_auc": 0.4069,
+        "stateless_norm_lift": 0.0133,
+        "stateless_mcc": -0.0786,
+        "stateful_pr_auc": 0.9995,
+        "stateful_norm_lift": 0.9992,
+        "combined_pr_auc": 0.9986,
+        "combined_norm_lift": 0.9978,
+        "combined_mcc": 0.9824,
+        "real_arpwatch_pr_auc": 0.8466,
+        "real_arpwatch_norm_lift": 0.7449,
+        "real_arpwatch_mcc": 0.6544
+      },
+      "blind_S4_dsniff_rotated_mac": {
+        "source_file": "results/stateful_cross_dataset_v5.json",
+        "key_path": "System E.cross_session_evaluation.blind_cross_tool_tests.blind_S4_dsniff_rotated_mac",
+        "pi_test": 0.6306,
+        "stateless_pr_auc": 0.6507,
+        "stateless_mcc": 0.0401,
+        "stateful_pr_auc": 0.9999,
+        "combined_pr_auc": 0.9986,
+        "combined_norm_lift": 0.9962,
+        "combined_mcc": 0.995,
+        "combined_garp_churn_fpr": null,
+        "real_arpwatch_pr_auc": 0.983,
+        "real_arpwatch_mcc": 0.9333,
+        "real_arpwatch_garp_churn_fpr": null
+      },
+      "blind_S5_ettercap_benign_churn": {
+        "source_file": "results/stateful_cross_dataset_v5.json",
+        "key_path": "System E.cross_session_evaluation.blind_cross_tool_tests.blind_S5_ettercap_benign_churn",
+        "pi_test": 0.3564,
+        "stateless_pr_auc": 0.3567,
+        "stateless_mcc": 0.0436,
+        "stateful_pr_auc": 0.9996,
+        "combined_pr_auc": 0.9999,
+        "combined_norm_lift": 0.9998,
+        "combined_mcc": 0.995,
+        "combined_garp_churn_fpr": 0.001,
+        "real_arpwatch_pr_auc": 0.9981,
+        "real_arpwatch_mcc": 0.9627,
+        "real_arpwatch_garp_churn_fpr": 0.0996
+      },
+      "blind_S6_scapy_low_slow_benign_churn": {
+        "source_file": "results/stateful_cross_dataset_v5.json",
+        "key_path": "System E.cross_session_evaluation.blind_cross_tool_tests.blind_S6_scapy_low_slow_benign_churn",
+        "pi_test": 0.3521,
+        "stateless_pr_auc": 0.4281,
+        "stateless_mcc": 0.0607,
+        "stateful_pr_auc": 0.8993,
+        "combined_pr_auc": 0.925,
+        "combined_norm_lift": 0.8842,
+        "combined_mcc": 0.641,
+        "combined_garp_churn_fpr": 0.0026,
+        "real_arpwatch_pr_auc": 0.6743,
+        "real_arpwatch_mcc": 0.5634,
+        "real_arpwatch_garp_churn_fpr": 0.0913
+      },
+      "bootstrap_v5_headline": {
+        "source_file": "results/bootstrap_v5.json",
+        "key_path": "System E",
+        "best_model_label": "Combined RF",
+        "n_bootstrap": 5000,
+        "combined_vs_stateless_pr_auc": {
+          "model_a": "Combined RF",
+          "model_b": "Stateless-Only RF",
+          "mean_a": 0.9997,
+          "mean_b": 0.5824,
+          "mean_delta": 0.4172,
+          "delta_95ci": [
+            0.312,
+            0.5381
+          ],
+          "effect_size_cohens_d": 2.618,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        },
+        "combined_vs_arpwatch_pr_auc": {
+          "model_a": "Combined RF",
+          "model_b": "Real Arpwatch",
+          "mean_a": 0.9997,
+          "mean_b": 0.9404,
+          "mean_delta": 0.0592,
+          "delta_95ci": [
+            0.0243,
+            0.0863
+          ],
+          "effect_size_cohens_d": 1.0715,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        },
+        "combined_vs_stateless_mcc": {
+          "model_a": "Combined RF",
+          "model_b": "Stateless-Only RF",
+          "mean_a": 0.9866,
+          "mean_b": 0.0469,
+          "mean_delta": 0.9397,
+          "delta_95ci": [
+            0.8131,
+            0.9942
+          ],
+          "effect_size_cohens_d": 18.222,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        },
+        "combined_vs_arpwatch_val_f1": {
+          "model_a": "Combined RF",
+          "model_b": "Real Arpwatch",
+          "mean_a": 0.9928,
+          "mean_b": 0.9312,
+          "mean_delta": 0.0616,
+          "delta_95ci": [
+            0.0467,
+            0.1028
+          ],
+          "effect_size_cohens_d": 2.0959,
+          "p_raw": 0.0002,
+          "p_raw_at_resolution_floor": true,
+          "p_raw_reporting": "p < 0.0002 (0/5000 sign flips; resolution floor)",
+          "p_holm": 0.002599,
+          "significant_holm_0.05": true,
+          "p_holm_floor_note": "Resolution floor p_raw < 0.0002 (B=5000); Holm upper bound p_holm <= 0.002599"
+        }
+      },
+      "retrieval_fidelity": {
+        "source_file": "results/retrieval_diagnostics.json",
+        "key_path": "System E",
+        "stage3_hnsw_recall_at_3_tie_aware": 0.9866,
+        "stage3_raw_vs_pca_jaccard": 0.723,
+        "stage4_mitm_p_at_1": 0.4889,
+        "stage4_median_nn_dist_scaled": 0.073184
+      },
+      "end_to_end_latency": {
+        "source_file": "results/system_hardware.json",
+        "key_path": "end_to_end_latency_ms.System E",
+        "single_alert_total_ms": 39.3704,
+        "batch_per_alert_ms": 1.8263
+      }
+    },
+    "System_B_time_split_reconciliation": {
+      "source_file": "results/time_split_diagnostics.json",
+      "key_path": "time_ordered_70_30_split",
+      "median_d": 0.001381,
+      "pct_test_within_0_01": 74.699,
+      "pr_auc": 0.9756,
+      "normalized_lift": 0.9531
+    },
+    "planted_shortcut_validation": {
+      "source_file": "results/audit_validation_synthetic.json",
+      "key_path": "regimes",
+      "shortcut_only_stage4_pr_auc": 0.2404,
+      "genuine_signal_stage4_pr_auc": 0.9179,
+      "combined_stage4_pr_auc": 0.9332
+    },
+    "System_E_sensitivity_v5": {
+      "source_file": "results/system_e_sensitivity_v5.json",
+      "n_window_configs": 10,
+      "n_feature_ablation_rows": 19,
+      "has_packet_vs_window_comparison": true
+    }
+  },
+  "run_mode": "full_deep"
+}

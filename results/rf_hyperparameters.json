@@ -1,0 +1,117 @@
+{
+  "System A": {
+    "selected_hyperparameters": {
+      "n_estimators": 100,
+      "max_depth": 10,
+      "min_samples_leaf": 1,
+      "min_samples_split": 2,
+      "max_features": "sqrt",
+      "class_weight": "balanced",
+      "random_state": 42
+    },
+    "groupkfold_gridsearch_best_f1": 0.7868,
+    "stage3_split_class_counts": {
+      "n_train": 9546,
+      "train_mitm": 1107,
+      "train_benign": 8439,
+      "pi_train": 0.116,
+      "n_test": 3683,
+      "test_mitm": 122,
+      "test_benign": 3561,
+      "pi_test": 0.0331,
+      "majority_class_predicted_by_dummy": "Normal (0)"
+    }
+  },
+  "System B": {
+    "selected_hyperparameters": {
+      "n_estimators": 100,
+      "max_depth": 20,
+      "min_samples_leaf": 1,
+      "min_samples_split": 2,
+      "max_features": "sqrt",
+      "class_weight": "balanced",
+      "random_state": 42
+    },
+    "groupkfold_gridsearch_best_f1": 0.8904,
+    "stage3_split_class_counts": {
+      "n_train": 49291,
+      "train_mitm": 24975,
+      "train_benign": 24316,
+      "pi_train": 0.5067,
+      "n_test": 19957,
+      "test_mitm": 9466,
+      "test_benign": 10491,
+      "pi_test": 0.4743,
+      "majority_class_predicted_by_dummy": "MitM (1)"
+    }
+  },
+  "System C": {
+    "selected_hyperparameters": {
+      "n_estimators": 150,
+      "max_depth": 20,
+      "min_samples_leaf": 1,
+      "min_samples_split": 2,
+      "max_features": "sqrt",
+      "class_weight": "balanced",
+      "random_state": 42
+    },
+    "groupkfold_gridsearch_best_f1": 0.9366,
+    "stage3_split_class_counts": {
+      "n_train": 35000,
+      "train_mitm": 17500,
+      "train_benign": 17500,
+      "pi_train": 0.5,
+      "n_test": 15000,
+      "test_mitm": 7500,
+      "test_benign": 7500,
+      "pi_test": 0.5,
+      "majority_class_predicted_by_dummy": "Normal (0)"
+    }
+  },
+  "System D": {
+    "selected_hyperparameters": {
+      "n_estimators": 100,
+      "max_depth": 20,
+      "min_samples_leaf": 1,
+      "min_samples_split": 2,
+      "max_features": "sqrt",
+      "class_weight": "balanced",
+      "random_state": 42
+    },
+    "groupkfold_gridsearch_best_f1": 0.9062,
+    "stage3_split_class_counts": {
+      "n_train": 20922,
+      "train_mitm": 809,
+      "train_benign": 20113,
+      "pi_train": 0.0387,
+      "n_test": 5121,
+      "test_mitm": 234,
+      "test_benign": 4887,
+      "pi_test": 0.0457,
+      "majority_class_predicted_by_dummy": "Normal (0)"
+    }
+  },
+  "System E": {
+    "selected_hyperparameters": {
+      "n_estimators": 100,
+      "max_depth": 10,
+      "min_samples_leaf": 1,
+      "min_samples_split": 2,
+      "max_features": "sqrt",
+      "class_weight": "balanced",
+      "random_state": 42
+    },
+    "groupkfold_gridsearch_best_f1": 0.4651,
+    "stage3_split_class_counts": {
+      "n_train": 29813,
+      "train_mitm": 14714,
+      "train_benign": 15099,
+      "pi_train": 0.4935,
+      "n_test": 2492,
+      "test_mitm": 994,
+      "test_benign": 1498,
+      "pi_test": 0.3989,
+      "majority_class_predicted_by_dummy": "Normal (0)"
+    }
+  }
+}

@@ -1,92 +1,232 @@
 [
   {
     "system": "System A",
-    "test_alert_index": 24,
+    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01)",
+    "test_alert_index": 2,
     "true_label": "MitM",
     "predicted_label": "MitM",
     "rf_mitm_confidence": 1.0,
     "top_3_similar_historical_incidents": [
       {
         "rank": 1,
-        "historical_alert_id": "System_A_HIST_879",
+        "historical_alert_id": "System_A_HIST_370",
         "historical_label": "MitM",
-        "euclidean_distance": 0.0
+        "euclidean_distance": 0.358
       },
       {
         "rank": 2,
-        "historical_alert_id": "System_A_HIST_85",
+        "historical_alert_id": "System_A_HIST_378",
         "historical_label": "MitM",
-        "euclidean_distance": 0.0
+        "euclidean_distance": 0.358
       },
       {
         "rank": 3,
-        "historical_alert_id": "System_A_HIST_84",
+        "historical_alert_id": "System_A_HIST_375",
         "historical_label": "MitM",
-        "euclidean_distance": 0.0
+        "euclidean_distance": 0.358
       }
     ],
     "top_3_raw_feature_shap_drivers": [
       {
         "feature": "tcp.flags_0",
         "feature_value": 1.0,
-        "shap_contribution": 0.1363
+        "shap_contribution": 0.0942
       },
       {
         "feature": "tcp.checksum_0",
         "feature_value": 1.0,
-        "shap_contribution": 0.1048
+        "shap_contribution": 0.0902
       },
       {
-        "feature": "tcp.ack",
+        "feature": "tcp.checksum_infrequent_sklearn",
         "feature_value": 0.0,
-        "shap_contribution": 0.0561
+        "shap_contribution": 0.0612
       }
     ],
-    "recommended_soc_playbook": "Isolate affected IoT/IIoT node, inspect MQTT/Modbus broker logs, and enforce static ARP/DNS entries."
+    "recommended_soc_playbook": "Correlate alert timestamp in SIEM/gateway logs to identify and isolate the affected IoT/IIoT node, inspect MQTT/Modbus broker logs, and enforce static ARP/DNS entries."
   },
   {
     "system": "System B",
-    "test_alert_index": 152,
+    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01)",
+    "test_alert_index": 194,
     "true_label": "MitM",
     "predicted_label": "MitM",
-    "rf_mitm_confidence": 1.0,
+    "rf_mitm_confidence": 0.8967,
     "top_3_similar_historical_incidents": [
       {
         "rank": 1,
-        "historical_alert_id": "System_B_HIST_456",
+        "historical_alert_id": "System_B_HIST_2118",
         "historical_label": "MitM",
-        "euclidean_distance": 0.0002
+        "euclidean_distance": 0.0214
       },
       {
         "rank": 2,
-        "historical_alert_id": "System_B_HIST_460",
+        "historical_alert_id": "System_B_HIST_2155",
         "historical_label": "MitM",
-        "euclidean_distance": 0.0002
+        "euclidean_distance": 0.0214
       },
       {
         "rank": 3,
-        "historical_alert_id": "System_B_HIST_445",
+        "historical_alert_id": "System_B_HIST_1906",
         "historical_label": "MitM",
-        "euclidean_distance": 0.0002
+        "euclidean_distance": 0.0214
       }
     ],
     "top_3_raw_feature_shap_drivers": [
       {
         "feature": "application_name_dns",
         "feature_value": 1.0,
-        "shap_contribution": 0.0913
+        "shap_contribution": 0.0802
       },
       {
         "feature": "bidirectional_bytes",
-        "feature_value": 198.0,
-        "shap_contribution": 0.0466
+        "feature_value": 170.0,
+        "shap_contribution": 0.031
       },
       {
-        "feature": "bidirectional_max_ps",
-        "feature_value": 115.0,
-        "shap_contribution": 0.0434
+        "feature": "bidirectional_mean_ps",
+        "feature_value": 85.0,
+        "shap_contribution": 0.0299
       }
     ],
-    "recommended_soc_playbook": "Enable Dynamic ARP Inspection (DAI) on access switch, clear poisoned ARP cache, and quarantine source MAC."
+    "recommended_soc_playbook": "Correlate alert timestamp in SIEM/switch CAM table to identify and isolate the spoofing host, enable Dynamic ARP Inspection (DAI), and clear poisoned ARP caches."
+  },
+  {
+    "system": "System C",
+    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01)",
+    "test_alert_index": 87,
+    "true_label": "MitM",
+    "predicted_label": "MitM",
+    "rf_mitm_confidence": 0.9733,
+    "top_3_similar_historical_incidents": [
+      {
+        "rank": 1,
+        "historical_alert_id": "System_C_HIST_25298",
+        "historical_label": "Normal",
+        "euclidean_distance": 1.1588
+      },
+      {
+        "rank": 2,
+        "historical_alert_id": "System_C_HIST_15907",
+        "historical_label": "MitM",
+        "euclidean_distance": 1.3338
+      },
+      {
+        "rank": 3,
+        "historical_alert_id": "System_C_HIST_26603",
+        "historical_label": "Normal",
+        "euclidean_distance": 1.3483
+      }
+    ],
+    "top_3_raw_feature_shap_drivers": [
+      {
+        "feature": "IAT",
+        "feature_value": 166610752.0,
+        "shap_contribution": 0.3985
+      },
+      {
+        "feature": "Rate",
+        "feature_value": 1819.2178,
+        "shap_contribution": 0.0566
+      },
+      {
+        "feature": "Srate",
+        "feature_value": 1819.2178,
+        "shap_contribution": 0.0496
+      }
+    ],
+    "recommended_soc_playbook": "Correlate alert timestamp with IoT gateway DHCP/ARP tables to isolate spoofing IoT device, enable Dynamic ARP Inspection (DAI), and verify internal DNS resolver integrity."
+  },
+  {
+    "system": "System D",
+    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01)",
+    "test_alert_index": 3,
+    "true_label": "MitM",
+    "predicted_label": "MitM",
+    "rf_mitm_confidence": 0.78,
+    "top_3_similar_historical_incidents": [
+      {
+        "rank": 1,
+        "historical_alert_id": "System_D_HIST_196",
+        "historical_label": "MitM",
+        "euclidean_distance": 0.0716
+      },
+      {
+        "rank": 2,
+        "historical_alert_id": "System_D_HIST_17669",
+        "historical_label": "Normal",
+        "euclidean_distance": 0.1516
+      },
+      {
+        "rank": 3,
+        "historical_alert_id": "System_D_HIST_194",
+        "historical_label": "MitM",
+        "euclidean_distance": 0.1873
+      }
+    ],
+    "top_3_raw_feature_shap_drivers": [
+      {
+        "feature": "dns_qtype",
+        "feature_value": 28.0,
+        "shap_contribution": -0.1083
+      },
+      {
+        "feature": "dns_RA_t",
+        "feature_value": 1.0,
+        "shap_contribution": 0.0841
+      },
+      {
+        "feature": "dst_pkts",
+        "feature_value": 2.0,
+        "shap_contribution": 0.0525
+      }
+    ],
+    "recommended_soc_playbook": "Correlate alert timestamp in SIEM/firewall logs to isolate offending endpoint, verify TLS/DNS integrity, enable DAI on access ports, and flush local ARP caches."
+  },
+  {
+    "system": "System E",
+    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01)",
+    "test_alert_index": 671,
+    "true_label": "MitM",
+    "predicted_label": "MitM",
+    "rf_mitm_confidence": 0.5199,
+    "top_3_similar_historical_incidents": [
+      {
+        "rank": 1,
+        "historical_alert_id": "System_E_HIST_387",
+        "historical_label": "Normal",
+        "euclidean_distance": 0.0612
+      },
+      {
+        "rank": 2,
+        "historical_alert_id": "System_E_HIST_720",
+        "historical_label": "Normal",
+        "euclidean_distance": 0.0612
+      },
+      {
+        "rank": 3,
+        "historical_alert_id": "System_E_HIST_28",
+        "historical_label": "Normal",
+        "euclidean_distance": 0.0612
+      }
+    ],
+    "top_3_raw_feature_shap_drivers": [
+      {
+        "feature": "ip.ttl",
+        "feature_value": 0.0,
+        "shap_contribution": 0.1527
+      },
+      {
+        "feature": "arp.opcode",
+        "feature_value": 1.0,
+        "shap_contribution": -0.0966
+      },
+      {
+        "feature": "is_arp_pkt",
+        "feature_value": 1.0,
+        "shap_contribution": 0.0693
+      }
+    ],
+    "recommended_soc_playbook": "Correlate alert timestamp with switch CAM/DHCP snooping table to locate the active MAC (accounting for MAC rotation), enforce DAI/port security, and flush poisoned ARP/DNS caches."
   }
 ]

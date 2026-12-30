@@ -1,0 +1,166 @@
+System,Strategy,Target_Coverage,Actual_Coverage,N_Accepted,MitM_Count_Accepted,Error_Rate,F1_Accepted,Precision_Accepted,Recall_Accepted
+System A,RF Confidence Margin |p - 0.5|,0.5,0.5009,290,10,0.0,1.0,1.0,1.0
+System A,RF Confidence Margin |p - 0.5|,0.55,0.5492,318,10,0.0,1.0,1.0,1.0
+System A,RF Confidence Margin |p - 0.5|,0.6,0.5993,347,10,0.0,1.0,1.0,1.0
+System A,RF Confidence Margin |p - 0.5|,0.65,0.6494,376,10,0.0,1.0,1.0,1.0
+System A,RF Confidence Margin |p - 0.5|,0.7,0.6995,405,10,0.0,1.0,1.0,1.0
+System A,RF Confidence Margin |p - 0.5|,0.75,0.7496,434,10,0.0,1.0,1.0,1.0
+System A,RF Confidence Margin |p - 0.5|,0.8,0.7997,463,10,0.0,1.0,1.0,1.0
+System A,RF Confidence Margin |p - 0.5|,0.85,0.8497,492,10,0.0,1.0,1.0,1.0
+System A,RF Confidence Margin |p - 0.5|,0.9,0.8998,521,10,0.0,1.0,1.0,1.0
+System A,RF Confidence Margin |p - 0.5|,0.95,0.9499,550,10,0.0,1.0,1.0,1.0
+System A,RF Confidence Margin |p - 0.5|,1.0,1.0,579,16,0.0121,0.7407,0.9091,0.625
+System A,Retrieval-Only (Top-3 Agreement + Distance),0.5,0.5009,290,10,0.0034,0.9524,0.9091,1.0
+System A,Retrieval-Only (Top-3 Agreement + Distance),0.55,0.5492,318,10,0.0031,0.9524,0.9091,1.0
+System A,Retrieval-Only (Top-3 Agreement + Distance),0.6,0.5993,347,10,0.0029,0.9524,0.9091,1.0
+System A,Retrieval-Only (Top-3 Agreement + Distance),0.65,0.6494,376,10,0.0027,0.9524,0.9091,1.0
+System A,Retrieval-Only (Top-3 Agreement + Distance),0.7,0.6995,405,10,0.0025,0.9524,0.9091,1.0
+System A,Retrieval-Only (Top-3 Agreement + Distance),0.75,0.7496,434,10,0.0023,0.9524,0.9091,1.0
+System A,Retrieval-Only (Top-3 Agreement + Distance),0.8,0.7997,463,10,0.0022,0.9524,0.9091,1.0
+System A,Retrieval-Only (Top-3 Agreement + Distance),0.85,0.8497,492,10,0.002,0.9524,0.9091,1.0
+System A,Retrieval-Only (Top-3 Agreement + Distance),0.9,0.8998,521,10,0.0019,0.9524,0.9091,1.0
+System A,Retrieval-Only (Top-3 Agreement + Distance),0.95,0.9499,550,10,0.0018,0.9524,0.9091,1.0
+System A,Retrieval-Only (Top-3 Agreement + Distance),1.0,1.0,579,16,0.0121,0.7407,0.9091,0.625
+System A,Combined (RF Confidence + Neighbor Agreement),0.5,0.5009,290,10,0.0,1.0,1.0,1.0
+System A,Combined (RF Confidence + Neighbor Agreement),0.55,0.5492,318,10,0.0,1.0,1.0,1.0
+System A,Combined (RF Confidence + Neighbor Agreement),0.6,0.5993,347,10,0.0,1.0,1.0,1.0
+System A,Combined (RF Confidence + Neighbor Agreement),0.65,0.6494,376,10,0.0,1.0,1.0,1.0
+System A,Combined (RF Confidence + Neighbor Agreement),0.7,0.6995,405,10,0.0,1.0,1.0,1.0
+System A,Combined (RF Confidence + Neighbor Agreement),0.75,0.7496,434,10,0.0,1.0,1.0,1.0
+System A,Combined (RF Confidence + Neighbor Agreement),0.8,0.7997,463,10,0.0,1.0,1.0,1.0
+System A,Combined (RF Confidence + Neighbor Agreement),0.85,0.8497,492,10,0.0,1.0,1.0,1.0
+System A,Combined (RF Confidence + Neighbor Agreement),0.9,0.8998,521,10,0.0,1.0,1.0,1.0
+System A,Combined (RF Confidence + Neighbor Agreement),0.95,0.9499,550,10,0.0,1.0,1.0,1.0
+System A,Combined (RF Confidence + Neighbor Agreement),1.0,1.0,579,16,0.0121,0.7407,0.9091,0.625
+System B,RF Confidence Margin |p - 0.5|,0.5,0.5,6013,356,0.0193,0.8067,0.9918,0.6798
+System B,RF Confidence Margin |p - 0.5|,0.55,0.55,6614,492,0.0219,0.8288,0.9887,0.7134
+System B,RF Confidence Margin |p - 0.5|,0.6,0.6,7216,856,0.0238,0.8897,0.9858,0.8107
+System B,RF Confidence Margin |p - 0.5|,0.65,0.65,7817,977,0.0312,0.8599,0.9791,0.7666
+System B,RF Confidence Margin |p - 0.5|,0.7,0.7,8418,1233,0.0573,0.7614,0.9771,0.6237
+System B,RF Confidence Margin |p - 0.5|,0.75,0.75,9020,1519,0.0645,0.7672,0.9776,0.6313
+System B,RF Confidence Margin |p - 0.5|,0.8,0.8,9621,1793,0.0678,0.7824,0.9742,0.6537
+System B,RF Confidence Margin |p - 0.5|,0.85,0.85,10222,1931,0.0742,0.761,0.9726,0.6251
+System B,RF Confidence Margin |p - 0.5|,0.9,0.9,10823,2248,0.0941,0.7134,0.9716,0.5636
+System B,RF Confidence Margin |p - 0.5|,0.95,0.95,11425,2652,0.1245,0.6405,0.9716,0.4778
+System B,RF Confidence Margin |p - 0.5|,1.0,1.0,12026,2950,0.143,0.5957,0.9716,0.4295
+System B,Retrieval-Only (Top-3 Agreement + Distance),0.5,0.5,6013,1796,0.1196,0.7654,0.9243,0.6531
+System B,Retrieval-Only (Top-3 Agreement + Distance),0.55,0.55,6614,1873,0.1129,0.7661,0.9265,0.653
+System B,Retrieval-Only (Top-3 Agreement + Distance),0.6,0.6,7216,1962,0.1136,0.7533,0.9192,0.6381
+System B,Retrieval-Only (Top-3 Agreement + Distance),0.65,0.65,7817,2041,0.1113,0.748,0.915,0.6325
+System B,Retrieval-Only (Top-3 Agreement + Distance),0.7,0.7,8418,2115,0.107,0.7487,0.9129,0.6345
+System B,Retrieval-Only (Top-3 Agreement + Distance),0.75,0.75,9020,2194,0.1069,0.7409,0.903,0.6281
+System B,Retrieval-Only (Top-3 Agreement + Distance),0.8,0.8,9621,2413,0.104,0.7583,0.9086,0.6506
+System B,Retrieval-Only (Top-3 Agreement + Distance),0.85,0.85,10222,2522,0.1029,0.7573,0.9056,0.6507
+System B,Retrieval-Only (Top-3 Agreement + Distance),0.9,0.9,10823,2679,0.1137,0.7349,0.8686,0.6368
+System B,Retrieval-Only (Top-3 Agreement + Distance),0.95,0.95,11425,2872,0.1272,0.7065,0.8413,0.609
+System B,Retrieval-Only (Top-3 Agreement + Distance),1.0,1.0,12026,2950,0.1271,0.6999,0.8312,0.6044
+System B,Combined (RF Confidence + Neighbor Agreement),0.5,0.5,6013,553,0.0203,0.8773,0.9887,0.7884
+System B,Combined (RF Confidence + Neighbor Agreement),0.55,0.55,6614,805,0.0209,0.9075,0.9854,0.841
+System B,Combined (RF Confidence + Neighbor Agreement),0.6,0.6,7216,894,0.0281,0.8738,0.9832,0.7864
+System B,Combined (RF Confidence + Neighbor Agreement),0.65,0.65,7817,1220,0.0311,0.8915,0.9794,0.818
+System B,Combined (RF Confidence + Neighbor Agreement),0.7,0.7,8418,1400,0.0352,0.8839,0.98,0.805
+System B,Combined (RF Confidence + Neighbor Agreement),0.75,0.75,9020,1551,0.0432,0.859,0.9778,0.766
+System B,Combined (RF Confidence + Neighbor Agreement),0.8,0.8,9621,1886,0.0742,0.7706,0.978,0.6357
+System B,Combined (RF Confidence + Neighbor Agreement),0.85,0.85,10222,2097,0.0896,0.7253,0.9774,0.5765
+System B,Combined (RF Confidence + Neighbor Agreement),0.9,0.9,10823,2239,0.0949,0.7073,0.9772,0.5543
+System B,Combined (RF Confidence + Neighbor Agreement),0.95,0.95,11425,2500,0.1114,0.6647,0.973,0.5048
+System B,Combined (RF Confidence + Neighbor Agreement),1.0,1.0,12026,2950,0.143,0.5957,0.9716,0.4295
+System C,RF Confidence Margin |p - 0.5|,0.5,0.5,7432,4118,0.0011,0.999,0.9998,0.9983
+System C,RF Confidence Margin |p - 0.5|,0.55,0.55,8176,4539,0.0015,0.9987,0.9998,0.9976
+System C,RF Confidence Margin |p - 0.5|,0.6,0.6,8919,4846,0.0024,0.9978,0.9994,0.9963
+System C,RF Confidence Margin |p - 0.5|,0.65,0.65,9662,5169,0.0036,0.9966,0.9988,0.9944
+System C,RF Confidence Margin |p - 0.5|,0.7,0.7,10406,5475,0.0049,0.9953,0.9987,0.992
+System C,RF Confidence Margin |p - 0.5|,0.75,0.75,11149,5738,0.0066,0.9935,0.9975,0.9895
+System C,RF Confidence Margin |p - 0.5|,0.8,0.8,11892,5988,0.011,0.989,0.9966,0.9815
+System C,RF Confidence Margin |p - 0.5|,0.85,0.85,12635,6259,0.0171,0.9826,0.9925,0.9728
+System C,RF Confidence Margin |p - 0.5|,0.9,0.9,13378,6618,0.0273,0.9721,0.9836,0.9609
+System C,RF Confidence Margin |p - 0.5|,0.95,0.95,14122,6989,0.0424,0.9567,0.9677,0.9459
+System C,RF Confidence Margin |p - 0.5|,1.0,1.0,14865,7373,0.0611,0.9378,0.9479,0.9278
+System C,Retrieval-Only (Top-3 Agreement + Distance),0.5,0.5,7432,3809,0.1359,0.8616,0.9011,0.8254
+System C,Retrieval-Only (Top-3 Agreement + Distance),0.55,0.55,8176,4188,0.1482,0.8489,0.8883,0.8128
+System C,Retrieval-Only (Top-3 Agreement + Distance),0.6,0.6,8919,4587,0.1571,0.8406,0.8791,0.8053
+System C,Retrieval-Only (Top-3 Agreement + Distance),0.65,0.65,9662,4986,0.1615,0.8371,0.8734,0.8037
+System C,Retrieval-Only (Top-3 Agreement + Distance),0.7,0.7,10406,5382,0.1667,0.8323,0.8673,0.8001
+System C,Retrieval-Only (Top-3 Agreement + Distance),0.75,0.75,11149,5688,0.176,0.8212,0.8524,0.7922
+System C,Retrieval-Only (Top-3 Agreement + Distance),0.8,0.8,11892,5974,0.1885,0.8063,0.8331,0.7812
+System C,Retrieval-Only (Top-3 Agreement + Distance),0.85,0.85,12635,6282,0.2004,0.7921,0.818,0.7677
+System C,Retrieval-Only (Top-3 Agreement + Distance),0.9,0.9,13378,6615,0.2097,0.7812,0.8071,0.7569
+System C,Retrieval-Only (Top-3 Agreement + Distance),0.95,0.95,14122,6989,0.2191,0.771,0.7986,0.7453
+System C,Retrieval-Only (Top-3 Agreement + Distance),1.0,1.0,14865,7373,0.2274,0.763,0.7895,0.7382
+System C,Combined (RF Confidence + Neighbor Agreement),0.5,0.5,7432,3828,0.0116,0.9887,0.9971,0.9804
+System C,Combined (RF Confidence + Neighbor Agreement),0.55,0.55,8176,4115,0.0127,0.9873,0.996,0.9786
+System C,Combined (RF Confidence + Neighbor Agreement),0.6,0.6,8919,4449,0.0136,0.9863,0.9959,0.9768
+System C,Combined (RF Confidence + Neighbor Agreement),0.65,0.65,9662,4760,0.0152,0.9844,0.9953,0.9737
+System C,Combined (RF Confidence + Neighbor Agreement),0.7,0.7,10406,5047,0.0191,0.98,0.9921,0.9683
+System C,Combined (RF Confidence + Neighbor Agreement),0.75,0.75,11149,5398,0.0213,0.9777,0.9912,0.9644
+System C,Combined (RF Confidence + Neighbor Agreement),0.8,0.8,11892,5799,0.0245,0.9746,0.9873,0.9622
+System C,Combined (RF Confidence + Neighbor Agreement),0.85,0.85,12635,6124,0.0334,0.9651,0.9776,0.953
+System C,Combined (RF Confidence + Neighbor Agreement),0.9,0.9,13378,6574,0.0378,0.9611,0.9727,0.9497
+System C,Combined (RF Confidence + Neighbor Agreement),0.95,0.95,14122,6993,0.0466,0.9524,0.9646,0.9404
+System C,Combined (RF Confidence + Neighbor Agreement),1.0,1.0,14865,7373,0.0611,0.9378,0.9479,0.9278
+System D,RF Confidence Margin |p - 0.5|,0.5,0.5008,302,0,0.0,0.0,0.0,0.0
+System D,RF Confidence Margin |p - 0.5|,0.55,0.5506,332,0,0.0,0.0,0.0,0.0
+System D,RF Confidence Margin |p - 0.5|,0.6,0.6003,362,0,0.0,0.0,0.0,0.0
+System D,RF Confidence Margin |p - 0.5|,0.65,0.6501,392,5,0.0026,0.8889,1.0,0.8
+System D,RF Confidence Margin |p - 0.5|,0.7,0.6998,422,5,0.0024,0.8889,1.0,0.8
+System D,RF Confidence Margin |p - 0.5|,0.75,0.7496,452,8,0.0022,0.9333,1.0,0.875
+System D,RF Confidence Margin |p - 0.5|,0.8,0.7993,482,12,0.0062,0.88,0.8462,0.9167
+System D,RF Confidence Margin |p - 0.5|,0.85,0.8507,513,26,0.0078,0.9259,0.8929,0.9615
+System D,RF Confidence Margin |p - 0.5|,0.9,0.9005,543,37,0.0074,0.9474,0.9231,0.973
+System D,RF Confidence Margin |p - 0.5|,0.95,0.9502,573,53,0.0087,0.9541,0.9286,0.9811
+System D,RF Confidence Margin |p - 0.5|,1.0,1.0,603,71,0.0282,0.8917,0.814,0.9859
+System D,Retrieval-Only (Top-3 Agreement + Distance),0.5,0.5008,302,26,0.0132,0.9286,0.8667,1.0
+System D,Retrieval-Only (Top-3 Agreement + Distance),0.55,0.5506,332,26,0.012,0.9286,0.8667,1.0
+System D,Retrieval-Only (Top-3 Agreement + Distance),0.6,0.6003,362,26,0.011,0.9286,0.8667,1.0
+System D,Retrieval-Only (Top-3 Agreement + Distance),0.65,0.6501,392,31,0.0102,0.9394,0.8857,1.0
+System D,Retrieval-Only (Top-3 Agreement + Distance),0.7,0.6998,422,39,0.0237,0.8837,0.8085,0.9744
+System D,Retrieval-Only (Top-3 Agreement + Distance),0.75,0.7496,452,55,0.0243,0.9076,0.8438,0.9818
+System D,Retrieval-Only (Top-3 Agreement + Distance),0.8,0.7993,482,70,0.0539,0.8415,0.734,0.9857
+System D,Retrieval-Only (Top-3 Agreement + Distance),0.85,0.8507,513,70,0.1111,0.7077,0.552,0.9857
+System D,Retrieval-Only (Top-3 Agreement + Distance),0.9,0.9005,543,70,0.1602,0.6133,0.4452,0.9857
+System D,Retrieval-Only (Top-3 Agreement + Distance),0.95,0.9502,573,70,0.2042,0.5412,0.373,0.9857
+System D,Retrieval-Only (Top-3 Agreement + Distance),1.0,1.0,603,71,0.2388,0.493,0.3286,0.9859
+System D,Combined (RF Confidence + Neighbor Agreement),0.5,0.5008,302,4,0.0,1.0,1.0,1.0
+System D,Combined (RF Confidence + Neighbor Agreement),0.55,0.5506,332,7,0.0,1.0,1.0,1.0
+System D,Combined (RF Confidence + Neighbor Agreement),0.6,0.6003,362,8,0.0028,0.9412,0.8889,1.0
+System D,Combined (RF Confidence + Neighbor Agreement),0.65,0.6501,392,16,0.0051,0.9412,0.8889,1.0
+System D,Combined (RF Confidence + Neighbor Agreement),0.7,0.6998,422,35,0.0095,0.9444,0.9189,0.9714
+System D,Combined (RF Confidence + Neighbor Agreement),0.75,0.7496,452,49,0.0177,0.9231,0.8727,0.9796
+System D,Combined (RF Confidence + Neighbor Agreement),0.8,0.7993,482,52,0.0166,0.9273,0.8793,0.9808
+System D,Combined (RF Confidence + Neighbor Agreement),0.85,0.8507,513,52,0.0156,0.9273,0.8793,0.9808
+System D,Combined (RF Confidence + Neighbor Agreement),0.9,0.9005,543,58,0.0184,0.9194,0.8636,0.9828
+System D,Combined (RF Confidence + Neighbor Agreement),0.95,0.9502,573,67,0.0175,0.9296,0.88,0.9851
+System D,Combined (RF Confidence + Neighbor Agreement),1.0,1.0,603,71,0.0282,0.8917,0.814,0.9859
+System E,RF Confidence Margin |p - 0.5|,0.5,0.5,1246,532,0.5361,0.412,0.3874,0.4398
+System E,RF Confidence Margin |p - 0.5|,0.55,0.5502,1371,579,0.5441,0.4297,0.3855,0.4853
+System E,RF Confidence Margin |p - 0.5|,0.6,0.5999,1495,579,0.5819,0.3925,0.3294,0.4853
+System E,RF Confidence Margin |p - 0.5|,0.65,0.6501,1620,686,0.5481,0.4663,0.3967,0.5656
+System E,RF Confidence Margin |p - 0.5|,0.7,0.6998,1744,718,0.5619,0.4615,0.3811,0.585
+System E,RF Confidence Margin |p - 0.5|,0.75,0.75,1869,732,0.5837,0.4431,0.3537,0.5929
+System E,RF Confidence Margin |p - 0.5|,0.8,0.8002,1994,783,0.5843,0.4543,0.3587,0.6194
+System E,RF Confidence Margin |p - 0.5|,0.85,0.8499,2118,793,0.6039,0.4363,0.3354,0.6242
+System E,RF Confidence Margin |p - 0.5|,0.9,0.9001,2243,849,0.601,0.4498,0.3442,0.649
+System E,RF Confidence Margin |p - 0.5|,0.95,0.9498,2367,932,0.5868,0.4772,0.3675,0.6803
+System E,RF Confidence Margin |p - 0.5|,1.0,1.0,2492,994,0.5827,0.4895,0.3762,0.7002
+System E,Retrieval-Only (Top-3 Agreement + Distance),0.5,0.5,1246,542,0.5329,0.3603,0.377,0.345
+System E,Retrieval-Only (Top-3 Agreement + Distance),0.55,0.5502,1371,627,0.5135,0.4359,0.438,0.4338
+System E,Retrieval-Only (Top-3 Agreement + Distance),0.6,0.5999,1495,633,0.5498,0.4035,0.3732,0.4392
+System E,Retrieval-Only (Top-3 Agreement + Distance),0.65,0.6501,1620,661,0.5673,0.3997,0.3517,0.4629
+System E,Retrieval-Only (Top-3 Agreement + Distance),0.7,0.6998,1744,772,0.5344,0.4723,0.4195,0.5402
+System E,Retrieval-Only (Top-3 Agreement + Distance),0.75,0.75,1869,772,0.5655,0.441,0.3727,0.5402
+System E,Retrieval-Only (Top-3 Agreement + Distance),0.8,0.8002,1994,827,0.5652,0.4558,0.3794,0.5707
+System E,Retrieval-Only (Top-3 Agreement + Distance),0.85,0.8499,2118,857,0.5784,0.4404,0.3619,0.5624
+System E,Retrieval-Only (Top-3 Agreement + Distance),0.9,0.9001,2243,903,0.5667,0.4313,0.3619,0.5338
+System E,Retrieval-Only (Top-3 Agreement + Distance),0.95,0.9498,2367,956,0.5594,0.4213,0.3619,0.5042
+System E,Retrieval-Only (Top-3 Agreement + Distance),1.0,1.0,2492,994,0.5445,0.4291,0.3688,0.5131
+System E,Combined (RF Confidence + Neighbor Agreement),0.5,0.5,1246,563,0.5185,0.4516,0.4325,0.4725
+System E,Combined (RF Confidence + Neighbor Agreement),0.55,0.5502,1371,575,0.5536,0.4228,0.3757,0.4835
+System E,Combined (RF Confidence + Neighbor Agreement),0.6,0.5999,1495,597,0.5759,0.4107,0.3472,0.5025
+System E,Combined (RF Confidence + Neighbor Agreement),0.65,0.6501,1620,714,0.5364,0.4897,0.4216,0.584
+System E,Combined (RF Confidence + Neighbor Agreement),0.7,0.6998,1744,714,0.5694,0.4565,0.3747,0.584
+System E,Combined (RF Confidence + Neighbor Agreement),0.75,0.75,1869,763,0.572,0.4658,0.3764,0.6107
+System E,Combined (RF Confidence + Neighbor Agreement),0.8,0.8002,1994,796,0.5777,0.4637,0.3683,0.6256
+System E,Combined (RF Confidence + Neighbor Agreement),0.85,0.8499,2118,833,0.585,0.4634,0.3625,0.6423
+System E,Combined (RF Confidence + Neighbor Agreement),0.9,0.9001,2243,876,0.5889,0.4667,0.361,0.6598
+System E,Combined (RF Confidence + Neighbor Agreement),0.95,0.9498,2367,933,0.5864,0.4778,0.3681,0.6806
+System E,Combined (RF Confidence + Neighbor Agreement),1.0,1.0,2492,994,0.5827,0.4895,0.3762,0.7002

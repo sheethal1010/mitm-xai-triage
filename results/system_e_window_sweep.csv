@@ -1,0 +1,11 @@
+Config,Window_Sec,Buffer_Sec,Target_Test,n_train,n_test,pi_test,pr_auc,raw_lift,normalized_lift,mcc,f1_val_tuned,f1_trivial_all_pos,benign_garp_churn_fpr
+matched_buffer_W5,5.0,5.0,Blind_S5_Ettercap,14762,7818,0.3159,0.9475,0.6316,0.9232,0.5786,0.5971,0.4802,0.0031
+matched_buffer_W5,5.0,5.0,Blind_S6_LowSlow,14762,4678,0.3021,0.8721,0.5701,0.8168,0.4305,0.3959,0.464,0.0013
+matched_buffer_W10,10.0,10.0,Blind_S5_Ettercap,14600,7734,0.3194,0.9891,0.6698,0.984,0.4786,0.4675,0.4841,0.0021
+matched_buffer_W10,10.0,10.0,Blind_S6_LowSlow,14600,4629,0.3052,0.8531,0.5478,0.7885,0.3061,0.2293,0.4677,0.0
+matched_buffer_W30,30.0,30.0,Blind_S5_Ettercap,13844,7401,0.3337,0.9991,0.6654,0.9987,0.9766,0.9843,0.5005,0.0052
+matched_buffer_W30,30.0,30.0,Blind_S6_LowSlow,13844,4380,0.3226,0.9026,0.58,0.8562,0.6225,0.6588,0.4878,0.0079
+matched_buffer_W60_default,60.0,60.0,Blind_S5_Ettercap,12726,6931,0.3564,0.9999,0.6435,0.9998,0.9909,0.9942,0.5255,0.0115
+matched_buffer_W60_default,60.0,60.0,Blind_S6_LowSlow,12726,4013,0.3521,0.9176,0.5655,0.8728,0.6437,0.6924,0.5208,0.0106
+short_buffer_W60_buf5_leakage_control,60.0,5.0,Blind_S5_Ettercap,14762,7818,0.3159,0.862,0.5461,0.7983,0.7094,0.8017,0.4802,0.0042
+short_buffer_W60_buf5_leakage_control,60.0,5.0,Blind_S6_LowSlow,14762,4678,0.3021,0.6829,0.3809,0.5457,0.3924,0.4937,0.464,0.0026

@@ -1,0 +1,149 @@
+{
+  "os": "Linux 6.6.159+",
+  "architecture": "x86_64",
+  "python_version": "3.13.18",
+  "cpu_model": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+  "physical_cores": 1,
+  "logical_cores": 2,
+  "ram_gb": 12.67,
+  "env_threads": {
+    "OMP_NUM_THREADS": "default",
+    "OPENBLAS_NUM_THREADS": "default",
+    "MKL_NUM_THREADS": "default"
+  },
+  "faiss_omp_max_threads": 2,
+  "run_mode": "full_deep",
+  "end_to_end_latency_ms": {
+    "System A": {
+      "ann_backend": "FAISS IndexHNSWFlat (M=32, efSearch=32)",
+      "indexed_training_alerts": 9546,
+      "single_alert_batch_1": {
+        "n_trials": 40,
+        "pca_transform_ms_mean": 0.9908,
+        "faiss_hnsw_query_ms_mean": 0.1745,
+        "rf_predict_ms_mean": 46.0758,
+        "treeshap_explain_ms_mean": 0.6461,
+        "total_end_to_end_ms_mean": 47.8871,
+        "total_end_to_end_ms_p95": 64.3459
+      },
+      "batch_evaluation": {
+        "batch_size": 500,
+        "pca_transform_ms_total": 2.2013,
+        "faiss_hnsw_query_ms_total": 9.5456,
+        "rf_predict_ms_total": 38.0338,
+        "treeshap_explain_ms_total": 168.5998,
+        "total_end_to_end_ms_total": 218.3805,
+        "pca_transform_ms_per_alert": 0.0044,
+        "faiss_hnsw_query_ms_per_alert": 0.0191,
+        "rf_predict_ms_per_alert": 0.0761,
+        "treeshap_explain_ms_per_alert": 0.3372,
+        "total_end_to_end_ms_per_alert": 0.4368
+      }
+    },
+    "System B": {
+      "ann_backend": "FAISS IndexHNSWFlat (M=32, efSearch=32)",
+      "indexed_training_alerts": 49291,
+      "single_alert_batch_1": {
+        "n_trials": 40,
+        "pca_transform_ms_mean": 0.769,
+        "faiss_hnsw_query_ms_mean": 0.1561,
+        "rf_predict_ms_mean": 36.1999,
+        "treeshap_explain_ms_mean": 192.2943,
+        "total_end_to_end_ms_mean": 229.4191,
+        "total_end_to_end_ms_p95": 240.0863
+      },
+      "batch_evaluation": {
+        "batch_size": 500,
+        "pca_transform_ms_total": 2.2784,
+        "faiss_hnsw_query_ms_total": 24.3462,
+        "rf_predict_ms_total": 98.4086,
+        "treeshap_explain_ms_total": 105694.3875,
+        "total_end_to_end_ms_total": 105819.4207,
+        "pca_transform_ms_per_alert": 0.0046,
+        "faiss_hnsw_query_ms_per_alert": 0.0487,
+        "rf_predict_ms_per_alert": 0.1968,
+        "treeshap_explain_ms_per_alert": 211.3888,
+        "total_end_to_end_ms_per_alert": 211.6388
+      }
+    },
+    "System C": {
+      "ann_backend": "FAISS IndexHNSWFlat (M=32, efSearch=32)",
+      "indexed_training_alerts": 35000,
+      "single_alert_batch_1": {
+        "n_trials": 40,
+        "pca_transform_ms_mean": 0.8429,
+        "faiss_hnsw_query_ms_mean": 0.1826,
+        "rf_predict_ms_mean": 48.5468,
+        "treeshap_explain_ms_mean": 238.4369,
+        "total_end_to_end_ms_mean": 288.0091,
+        "total_end_to_end_ms_p95": 361.6929
+      },
+      "batch_evaluation": {
+        "batch_size": 500,
+        "pca_transform_ms_total": 1.323,
+        "faiss_hnsw_query_ms_total": 30.4221,
+        "rf_predict_ms_total": 93.4293,
+        "treeshap_explain_ms_total": 115885.9326,
+        "total_end_to_end_ms_total": 116011.1069,
+        "pca_transform_ms_per_alert": 0.0026,
+        "faiss_hnsw_query_ms_per_alert": 0.0608,
+        "rf_predict_ms_per_alert": 0.1869,
+        "treeshap_explain_ms_per_alert": 231.7719,
+        "total_end_to_end_ms_per_alert": 232.0222
+      }
+    },
+    "System D": {
+      "ann_backend": "FAISS IndexHNSWFlat (M=32, efSearch=32)",
+      "indexed_training_alerts": 20922,
+      "single_alert_batch_1": {
+        "n_trials": 40,
+        "pca_transform_ms_mean": 1.0236,
+        "faiss_hnsw_query_ms_mean": 0.171,
+        "rf_predict_ms_mean": 29.8051,
+        "treeshap_explain_ms_mean": 18.5428,
+        "total_end_to_end_ms_mean": 49.5425,
+        "total_end_to_end_ms_p95": 68.1602
+      },
+      "batch_evaluation": {
+        "batch_size": 500,
+        "pca_transform_ms_total": 3.7532,
+        "faiss_hnsw_query_ms_total": 22.1186,
+        "rf_predict_ms_total": 72.3265,
+        "treeshap_explain_ms_total": 6407.2933,
+        "total_end_to_end_ms_total": 6505.4916,
+        "pca_transform_ms_per_alert": 0.0075,
+        "faiss_hnsw_query_ms_per_alert": 0.0442,
+        "rf_predict_ms_per_alert": 0.1447,
+        "treeshap_explain_ms_per_alert": 12.8146,
+        "total_end_to_end_ms_per_alert": 13.011
+      }
+    },
+    "System E": {
+      "ann_backend": "FAISS IndexHNSWFlat (M=32, efSearch=32)",
+      "indexed_training_alerts": 29813,
+      "single_alert_batch_1": {
+        "n_trials": 40,
+        "pca_transform_ms_mean": 0.763,
+        "faiss_hnsw_query_ms_mean": 0.1734,
+        "rf_predict_ms_mean": 36.1312,
+        "treeshap_explain_ms_mean": 2.3027,
+        "total_end_to_end_ms_mean": 39.3704,
+        "total_end_to_end_ms_p95": 41.3086
+      },
+      "batch_evaluation": {
+        "batch_size": 500,
+        "pca_transform_ms_total": 0.7652,
+        "faiss_hnsw_query_ms_total": 4.5495,
+        "rf_predict_ms_total": 35.1763,
+        "treeshap_explain_ms_total": 872.6378,
+        "total_end_to_end_ms_total": 913.1288,
+        "pca_transform_ms_per_alert": 0.0015,
+        "faiss_hnsw_query_ms_per_alert": 0.0091,
+        "rf_predict_ms_per_alert": 0.0704,
+        "treeshap_explain_ms_per_alert": 1.7453,
+        "total_end_to_end_ms_per_alert": 1.8263
+      }
+    }
+  },
+  "total_pipeline_runtime_sec": 11652.91
+}
