@@ -58,6 +58,7 @@ from .stateful import (
     RealArpwatchBaseline,
     compute_causal_stateful_features_stream,
     compute_v5_binary_metrics,
+    evaluate_rule_variants_for_system,
 )
 
 
@@ -343,6 +344,7 @@ def _make_audit_row(
     return {
         "System": sys_name,
         "Stage": stage_label,
+        "clustering_feature_set": "stateless_standardized_features",
         "n_train": int(len(prep.y_train)),
         "n_test": int(len(prep.y_test)),
         "pi_train": pi_train,
@@ -842,7 +844,7 @@ def plot_cross_dataset_audit(
         "System B": ("#c05621", "s", "System B (Smart-Home IoT)"),
         "System C": ("#6b46c1", "^", "System C (CICIoT2023)"),
         "System D": ("#059669", "D", "System D (ToN-IoT)"),
-        "System E": ("#b91c1c", "P", "System E (6-Sess Lab)"),
+        "System E": ("#b91c1c", "P", "System E (7-Sess Lab)"),
     }
     systems_present = list(dict.fromkeys(df_audit_all["System"].tolist()))
     for sys_name in systems_present:
@@ -881,7 +883,7 @@ def plot_cross_dataset_audit(
         sl = blk.get("stateless_only", {})
         sf = blk.get("stateful_only", {})
         cb = blk.get("stateless_plus_stateful", {})
-        rl = blk.get("real_arpwatch_baseline", {})
+        rl = blk.get("primary_rule_baseline", blk.get("real_arpwatch_baseline", {}))
         if sl.get("normalized_lift") is None:
             continue
         sys_labels.append(sys_name)
@@ -896,13 +898,13 @@ def plot_cross_dataset_audit(
         ax1.bar(x - 1.5 * w, v_stateless, width=w, color="#94a3b8", label="Stateless-Only RF")
         ax1.bar(x - 0.5 * w, np.nan_to_num(v_stateful, nan=0.0), width=w, color="#3b82f6", label="Stateful-Only RF")
         ax1.bar(x + 0.5 * w, np.nan_to_num(v_combined, nan=0.0), width=w, color="#059669", label="Combined RF")
-        ax1.bar(x + 1.5 * w, np.nan_to_num(v_rule, nan=0.0), width=w, color="#d97706", label="Real Arpwatch")
+        ax1.bar(x + 1.5 * w, np.nan_to_num(v_rule, nan=0.0), width=w, color="#d97706", label="Rule Baseline (Arpwatch/Fanout)")
         ax1.set_xticks(x)
         ax1.set_xticklabels(sys_labels, fontsize=9.5)
         ax1.set_ylim(-0.10, 1.08)
         ax1.axhline(0.0, linestyle="--", linewidth=1.2, color="#64748b")
         ax1.set_ylabel("Stage 4 Normalized PR-AUC Lift", fontsize=9.8)
-        ax1.set_title("B. Stage 4 Recovery: Causal Stateful Features vs. Real Arpwatch", fontsize=10.3, fontweight="bold")
+        ax1.set_title("B. Stage 4 Recovery: Causal Stateful RF vs. Ablated Rule Baseline", fontsize=10.3, fontweight="bold")
         ax1.grid(axis="y", linestyle="--", alpha=0.35)
         ax1.spines["top"].set_visible(False)
         ax1.spines["right"].set_visible(False)
@@ -1301,6 +1303,7 @@ def run_stage4_5seed_cluster_bootstrap_v5(
 
     # Precompute CAUSAL streaming stateful features ONCE on the full time-ordered stream BEFORE splitting!
     sf_full_df: Optional[pd.DataFrame] = None
+    sf_info: Dict[str, Any] = {}
     has_stateful = False
     if precomputed_sf_full is not None:
         sf_full_df, sf_info = precomputed_sf_full
@@ -1310,6 +1313,16 @@ def run_stage4_5seed_cluster_bootstrap_v5(
             raw_df, timestamps, window_sec=60.0, session_ids=session_ids
         )
         has_stateful = len(sf_info.get("features", [])) > 0
+
+    has_mac_ip = bool(sf_info.get("has_mac_ip", False))
+    has_ip = bool(sf_info.get("has_ip", False))
+    rule_models: List[str] = []
+    if has_stateful:
+        if has_mac_ip and sys_name in ("System B", "System E"):
+            rule_models = ["Arpwatch_BindingOnly", "Arpwatch_Full"]
+        elif sys_name == "System D" and has_ip:
+            rule_models = ["Host_Fanout_Rule"]
+        # System A has no MAC -> NA_No_MAC (no MAC-based Arpwatch rule included)
 
     best_model_name = "Combined RF" if has_stateful else "Stateless-Only RF"
     competitor_names = [
@@ -1322,7 +1335,7 @@ def run_stage4_5seed_cluster_bootstrap_v5(
         "Depth-1 Decision Stump",
     ]
     if has_stateful:
-        all_models = ["Combined RF", "Stateful-Only RF", "Stateless-Only RF", "Real Arpwatch"] + competitor_names
+        all_models = ["Combined RF", "Stateful-Only RF", "Stateless-Only RF"] + rule_models + competitor_names
     else:
         all_models = ["Stateless-Only RF"] + competitor_names
 
@@ -1388,16 +1401,23 @@ def run_stage4_5seed_cluster_bootstrap_v5(
             model_preds_vt["Combined RF"] = p_cb
             model_scores["Combined RF"] = s_cb
 
-            # Real Learned Binding-Table Arpwatch (bindings learned on train, threshold tuned strictly on val)
-            raw_tr_sub = raw_df.iloc[prep.train_idx].reset_index(drop=True)
-            raw_te_sub = raw_df.iloc[prep.test_idx].reset_index(drop=True)
-            arp = RealArpwatchBaseline(window_sec=60.0)
-            arp.fit_bindings(raw_tr_sub.iloc[val_tr], prep.y_train[val_tr], sf_tr_df.iloc[val_tr])
-            arp.tune_threshold(raw_tr_sub.iloc[val_va], sf_tr_df.iloc[val_va], y_val)
-            arp.fit_bindings(raw_tr_sub, prep.y_train, sf_tr_df)
-            _, s_arp, p_arp = arp.evaluate(raw_te_sub, sf_te_df, prep.y_test)
-            model_preds_vt["Real Arpwatch"] = p_arp
-            model_scores["Real Arpwatch"] = s_arp
+            # Honest system-appropriate rule baseline(s) — bindings from train, threshold from val
+            if rule_models:
+                raw_tr_sub = raw_df.iloc[prep.train_idx].reset_index(drop=True)
+                raw_te_sub = raw_df.iloc[prep.test_idx].reset_index(drop=True)
+                for rname in rule_models:
+                    var_k = (
+                        "binding_only" if rname == "Arpwatch_BindingOnly"
+                        else "host_fanout" if rname == "Host_Fanout_Rule"
+                        else "full"
+                    )
+                    arp = RealArpwatchBaseline(window_sec=60.0, variant=var_k)
+                    arp.fit_bindings(raw_tr_sub.iloc[val_tr], prep.y_train[val_tr], sf_tr_df.iloc[val_tr])
+                    arp.tune_threshold(raw_tr_sub.iloc[val_va], sf_tr_df.iloc[val_va], y_val)
+                    arp.fit_bindings(raw_tr_sub, prep.y_train, sf_tr_df)
+                    _, s_arp, p_arp = arp.evaluate(raw_te_sub, sf_te_df, prep.y_test)
+                    model_preds_vt[rname] = p_arp
+                    model_scores[rname] = s_arp
 
         n_nys = min(200 if fast_mode else 300, prep.X_train_scaled.shape[0])
         gb_est = HistGradientBoostingClassifier(random_state=seed)
@@ -1497,15 +1517,21 @@ def run_stage4_5seed_cluster_bootstrap_v5(
         pairs.extend(
             [
                 ("Combined RF", "Stateless-Only RF"),
-                ("Combined RF", "Real Arpwatch"),
-                ("Combined RF", "Stateful-Only RF"),
                 ("Stateful-Only RF", "Stateless-Only RF"),
-                ("Stateful-Only RF", "Real Arpwatch"),
-                ("Stateless-Only RF", "Real Arpwatch"),
+                ("Combined RF", "Stateful-Only RF"),
             ]
         )
+        for rname in rule_models:
+            pairs.extend(
+                [
+                    ("Combined RF", rname),
+                    ("Stateful-Only RF", rname),
+                    ("Stateless-Only RF", rname),
+                ]
+            )
     for cname in competitor_names:
         pairs.append((best_model_name, cname))
+    holm_family_members = [f"{a}__vs__{b}" for a, b in pairs]
 
     t_b0 = time.perf_counter()
     rng = np.random.default_rng(42)
@@ -1626,16 +1652,19 @@ def run_stage4_5seed_cluster_bootstrap_v5(
     return {
         "system": sys_name,
         "run_mode": "fast" if fast_mode else "full_deep",
+        "clustering_feature_set": "stateless_standardized_features",
         "split_stage": "Stage 4: Stratified True-Distance eps=0.01 connected-component clusters",
         "best_model_label": best_model_name,
         "stateful_features_included": has_stateful,
         "stateful_mode": "causal_full_stream_pre_split_(t-W,t]",
-        "arpwatch_mode": "real_learned_binding_table_val_tuned",
+        "rule_models_evaluated": rule_models if rule_models else (["NA_No_MAC"] if sys_name == "System A" else ["NA_Identifier_Free"]),
         "gradient_boosting_implementation": "HistGradientBoostingClassifier",
         "svm_implementation": f"Nystroem(kernel='rbf', n_components={200 if fast_mode else 300}) + LinearSVC",
         "seeds": list(seeds),
         "n_bootstrap": int(n_bootstrap),
         "p_resolution_floor": round(p_floor, 6),
+        "holm_family_size": int(len(holm_family_members)),
+        "holm_family_members": holm_family_members,
         "per_seed_stage4_summary": per_seed_summary,
         "pr_auc_comparisons": _summarize_metric("obs_pr", pr_deltas_boot),
         "mcc_comparisons": _summarize_metric("obs_mcc", mcc_deltas_boot),

@@ -1,26 +1,72 @@
-"""v5 Causal Streaming Stateful Features, Real Learned Binding-Table Arpwatch, & Planted-Shortcut Audit."""
+"""v6 Causal Streaming Stateful Features, 3-Variant Ablated Arpwatch, Time-Purged Prequential Embargo, & Planted-Shortcut Audit."""
 
 from __future__ import annotations
 
 from collections import Counter, defaultdict, deque
+import os
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
+from sklearn.base import clone
 from sklearn.decomposition import PCA
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import average_precision_score, f1_score, matthews_corrcoef, roc_auc_score
+from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import StandardScaler
+from statsmodels.stats.multitest import multipletests
 
 from .data_loader import get_shortcut_spec
 from .preprocess import (
     PreparedData,
+    _fit_transform_on_indices,
+    clean_and_coerce_features,
     drop_shortcut_columns_from_prepared,
     group_aware_split_and_transform,
     random_split_and_transform,
 )
 from .retrieval import evaluate_retrieval
+
+
+def _fast_1nn_euclid(X_train: np.ndarray, X_test: np.ndarray) -> np.ndarray:
+    """Exact 1-NN Euclidean distances via FAISS IndexFlatL2 (or brute fallback)."""
+    if X_train.shape[0] == 0 or X_test.shape[0] == 0 or X_train.shape[1] == 0:
+        return np.zeros(X_test.shape[0], dtype=np.float64)
+    try:
+        import faiss  # type: ignore
+
+        X_tr_f32 = np.ascontiguousarray(X_train.astype(np.float32))
+        X_te_f32 = np.ascontiguousarray(X_test.astype(np.float32))
+        flat = faiss.IndexFlatL2(X_tr_f32.shape[1])
+        flat.add(X_tr_f32)
+        d_sq, _ = flat.search(X_te_f32, 1)
+        return np.sqrt(np.maximum(d_sq[:, 0], 0.0)).astype(np.float64)
+    except ImportError:
+        nn = NearestNeighbors(n_neighbors=1, metric="euclidean", algorithm="brute")
+        nn.fit(X_train)
+        d1, _ = nn.kneighbors(X_test)
+        return d1[:, 0].astype(np.float64)
+
+
+def compute_stateful_space_proximity(X_sf_train: np.ndarray, X_sf_test: np.ndarray) -> Dict[str, Any]:
+    """Measure nearest-neighbor proximity in standardized stateful feature space."""
+    if X_sf_train.shape[1] == 0 or X_sf_train.shape[0] == 0 or X_sf_test.shape[0] == 0:
+        return {"available": False}
+    scaler = StandardScaler()
+    X_tr_s = scaler.fit_transform(X_sf_train).astype(np.float32)
+    X_te_s = scaler.transform(X_sf_test).astype(np.float32)
+    d1 = _fast_1nn_euclid(X_tr_s, X_te_s)
+    return {
+        "available": True,
+        "n_stateful_features": int(X_sf_train.shape[1]),
+        "median_d": round(float(np.median(d1)), 6),
+        "p05_d": round(float(np.percentile(d1, 5)), 6),
+        "p95_d": round(float(np.percentile(d1, 95)), 6),
+        "pct_test_within_0_01": round(float((d1 <= 0.01).mean() * 100.0), 3),
+        "frac_test_within_0_01": round(float((d1 <= 0.01).mean()), 6),
+        "pct_test_exact_duplicates": round(float((d1 <= 1e-6).mean() * 100.0), 3),
+    }
 
 
 def compute_v5_binary_metrics(
@@ -29,8 +75,9 @@ def compute_v5_binary_metrics(
     threshold: float = 0.5,
     preds_override: Optional[np.ndarray] = None,
     benign_churn_mask: Optional[np.ndarray] = None,
+    benign_churn_window_ids: Optional[np.ndarray] = None,
 ) -> Dict[str, Any]:
-    """Compute standardized v5 metrics: PR-AUC, raw/normalized lift, MCC, val-tuned F1, trivial F1."""
+    """Compute standardized v6 metrics: PR-AUC, raw/normalized lift, MCC, val-tuned F1, trivial F1, & churn packet/event FPs."""
     y_true = np.asarray(y_true, dtype=int)
     scores = np.asarray(scores, dtype=np.float64)
     preds = (
@@ -65,9 +112,33 @@ def compute_v5_binary_metrics(
     if benign_churn_mask is not None:
         cm = np.asarray(benign_churn_mask, dtype=bool)
         if cm.any():
-            out["benign_garp_churn_rows"] = int(cm.sum())
-            out["benign_garp_churn_fpr"] = round(float(preds[cm].mean()), 4)
+            fp_pkts = int((preds[cm] == 1).sum())
+            tot_pkts = int(cm.sum())
+            fpr = float(fp_pkts / max(tot_pkts, 1))
+            out["benign_churn_fp_packets"] = fp_pkts
+            out["benign_churn_total_packets"] = tot_pkts
+            out["benign_churn_fpr"] = round(fpr, 4)
+            out["benign_churn_fpr_pct"] = round(fpr * 100.0, 2)
+            # Keep v5-compatible alias fields
+            out["benign_garp_churn_rows"] = tot_pkts
+            out["benign_garp_churn_fpr"] = round(fpr, 4)
+
+            if benign_churn_window_ids is not None:
+                wids = np.asarray(benign_churn_window_ids, dtype=int)
+                uniq_w = sorted(int(w) for w in np.unique(wids[cm]) if w >= 0)
+                fp_wins = sum(1 for w in uniq_w if np.any(preds[wids == w] == 1))
+                tot_wins = len(uniq_w)
+                out["benign_churn_fp_windows"] = int(fp_wins)
+                out["benign_churn_total_windows"] = int(tot_wins)
+                out["benign_churn_event_fpr"] = round(float(fp_wins / max(tot_wins, 1)), 4) if tot_wins > 0 else None
         else:
+            out["benign_churn_fp_packets"] = 0
+            out["benign_churn_total_packets"] = 0
+            out["benign_churn_fpr"] = None
+            out["benign_churn_fpr_pct"] = None
+            out["benign_churn_fp_windows"] = 0
+            out["benign_churn_total_windows"] = 0
+            out["benign_churn_event_fpr"] = None
             out["benign_garp_churn_rows"] = 0
             out["benign_garp_churn_fpr"] = None
     return out
@@ -106,7 +177,6 @@ def _compute_single_causal_stream(
     if use_time:
         ts_clean = np.asarray(timestamps, dtype=np.float64)
         span = float(np.nanmax(ts_clean) - np.nanmin(ts_clean))
-        # Detect milliseconds vs seconds cleanly (e.g. CIC MitM ms timestamps span > 1e5)
         eff_window = (window_sec * 1000.0) if span > 1e5 else float(window_sec)
         order = np.argsort(ts_clean, kind="mergesort")
     else:
@@ -319,11 +389,7 @@ def compute_causal_stateful_features_stream(
     window_sec: float = 60.0,
     session_ids: Optional[np.ndarray] = None,
 ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
-    """Compute causal rolling-window stateful features on the full time-ordered stream BEFORE splitting.
-
-    If `session_ids` is provided (e.g., System E), resets state cleanly per session so each
-    session is processed strictly causally without cross-session leakage.
-    """
+    """Compute causal rolling-window stateful features on full time-ordered stream BEFORE splitting."""
     if session_ids is None:
         return _compute_single_causal_stream(raw_df, timestamps, window_sec=window_sec)
 
@@ -344,7 +410,6 @@ def compute_causal_stateful_features_stream(
     return out_df, info_ref
 
 
-# Keep backward-compatible alias
 def compute_stateful_features_within_split(
     raw_split_df: pd.DataFrame,
     timestamps_split: Optional[np.ndarray],
@@ -357,16 +422,25 @@ def compute_stateful_features_within_split(
 
 
 class RealArpwatchBaseline:
-    """Real stateful binding-table Arpwatch baseline with validation-tuned alert threshold.
+    """Explicitly ablated stateful rule baseline with strict validation-only threshold tuning.
 
-    Learns canonical (IP -> primary MAC) bindings and benign ARP/DNS/host baselines strictly from
-    training benign traffic, scores test packets causally on the stream (binding conflicts,
-    gratuitous/unsolicited ARP bursts, DNS response anomalies), and tunes its alert threshold
-    strictly on a held-out validation fold/session (NEVER on test).
+    Supported variants:
+      - "binding_only" (`Arpwatch_BindingOnly`): learned (IP->MAC) binding conflicts & flip-flops ONLY (ZERO GARP, ZERO DNS).
+      - "binding_plus_garp" (`Arpwatch_BindingPlusGARP`): binding conflicts + GARP/ARP burst rate (ZERO DNS).
+      - "full" (`Arpwatch_Full`): binding conflicts + GARP/ARP burst + DNS response anomalies.
+      - "host_fanout" (`Host_Fanout_Rule`): non-MAC IP fan-out/burst rule for IP-only datasets (System D ToN-IoT).
     """
 
-    def __init__(self, window_sec: float = 60.0):
+    VARIANT_DISPLAY = {
+        "binding_only": "Arpwatch_BindingOnly",
+        "binding_plus_garp": "Arpwatch_BindingPlusGARP",
+        "full": "Arpwatch_Full",
+        "host_fanout": "Host_Fanout_Rule",
+    }
+
+    def __init__(self, window_sec: float = 60.0, variant: str = "full"):
         self.window_sec = float(window_sec)
+        self.variant = variant
         self.learned_ip_to_mac: Dict[str, str] = {}
         self.learned_mac_to_ips: Dict[str, set] = {}
         self.benign_burst_mean: float = 1.0
@@ -374,7 +448,7 @@ class RealArpwatchBaseline:
         self.benign_fanout_mean: float = 1.0
         self.benign_fanout_std: float = 1.0
         self.threshold: float = 1.0
-        self.mode: str = "binding_table_l2"
+        self.rule_name: str = self.VARIANT_DISPLAY.get(variant, "Arpwatch_Full")
         self.has_mac_ip: bool = False
         self.has_arp: bool = False
         self.has_dns: bool = False
@@ -385,7 +459,7 @@ class RealArpwatchBaseline:
         y_train: np.ndarray,
         sf_train_df: pd.DataFrame,
     ) -> "RealArpwatchBaseline":
-        """Learn (IP -> primary MAC) binding table & benign rates strictly from benign training rows."""
+        """Learn (IP -> primary MAC) binding table & benign baselines strictly from benign training rows."""
         benign_mask = np.asarray(y_train, dtype=int) == 0
         df_b = raw_train_df.iloc[np.where(benign_mask)[0]]
         sf_b = sf_train_df.iloc[np.where(benign_mask)[0]]
@@ -402,7 +476,7 @@ class RealArpwatchBaseline:
         self.learned_ip_to_mac = {}
         self.learned_mac_to_ips = defaultdict(set)
 
-        if self.has_mac_ip and len(df_b) > 0:
+        if self.has_mac_ip and len(df_b) > 0 and self.variant != "host_fanout":
             s_ips = _safe_str_col(df_b, src_ip_col)
             s_macs = _safe_str_col(df_b, src_mac_col)
             ip_mac_tally: Dict[str, Counter] = defaultdict(Counter)
@@ -413,11 +487,9 @@ class RealArpwatchBaseline:
                 primary_mac = cnt.most_common(1)[0][0]
                 self.learned_ip_to_mac[ip] = primary_mac
                 self.learned_mac_to_ips[primary_mac].add(ip)
-            self.mode = "learned_l2_binding_table+garp+dns"
-        elif self.has_arp:
-            self.mode = "arp_burst_asymmetry_table"
+            self.rule_name = self.VARIANT_DISPLAY.get(self.variant, "Arpwatch_Full")
         else:
-            self.mode = "host_ip_fanout_baseline"
+            self.rule_name = "Host_Fanout_Rule"
 
         if "sf_host_flow_burst_win" in sf_b.columns and len(sf_b) > 0:
             vals = sf_b["sf_host_flow_burst_win"].values.astype(np.float64)
@@ -435,44 +507,66 @@ class RealArpwatchBaseline:
         raw_df: pd.DataFrame,
         sf_df: pd.DataFrame,
     ) -> np.ndarray:
-        """Compute continuous Arpwatch anomaly score causally per packet using learned bindings + rolling state."""
+        """Compute continuous anomaly score causally per packet strictly according to variant."""
         n = len(raw_df)
         if n == 0:
             return np.zeros(0, dtype=np.float64)
 
         score = np.zeros(n, dtype=np.float64)
 
-        # 1. Learned (IP -> MAC) binding table conflicts + live MAC-IP churn
-        if self.has_mac_ip:
-            src_ip_col = _pick_col(raw_df, ("src_ip", "ip.src", "ip.src_host", "arp.src.proto_ipv4"))
-            src_mac_col = _pick_col(raw_df, ("src_mac", "eth.src", "arp.src.hw_mac"))
-            if src_ip_col and src_mac_col:
-                s_ips = _safe_str_col(raw_df, src_ip_col)
-                s_macs = _safe_str_col(raw_df, src_mac_col)
-                table_conflict = np.zeros(n, dtype=np.float64)
-                for i, (ip, mac) in enumerate(zip(s_ips, s_macs)):
-                    if ip and mac:
-                        known = self.learned_ip_to_mac.get(ip)
-                        if known is not None and known != mac:
-                            table_conflict[i] = 2.0
-                score += table_conflict
+        # Host-fanout rule for MAC-free IP-only datasets (System D ToN-IoT)
+        if self.variant == "host_fanout" or not self.has_mac_ip:
+            if "sf_host_unique_dst_fanout_win" in sf_df.columns:
+                z_fan = np.maximum(
+                    0.0,
+                    (sf_df["sf_host_unique_dst_fanout_win"].values - self.benign_fanout_mean)
+                    / self.benign_fanout_std,
+                )
+                score += z_fan
+            if "sf_host_flow_burst_win" in sf_df.columns:
+                z_burst = np.maximum(
+                    0.0,
+                    (sf_df["sf_host_flow_burst_win"].values - self.benign_burst_mean)
+                    / self.benign_burst_std,
+                )
+                score += 0.5 * z_burst
+            return score
 
-            if "sf_unique_macs_per_src_ip" in sf_df.columns:
-                score += 1.5 * np.maximum(0.0, sf_df["sf_unique_macs_per_src_ip"].values - 1.0)
-            if "sf_mac_ip_binding_churn" in sf_df.columns:
-                score += np.log1p(np.maximum(0.0, sf_df["sf_mac_ip_binding_churn"].values))
-            if "sf_unique_ips_per_src_mac" in sf_df.columns:
-                score += 1.0 * np.maximum(0.0, sf_df["sf_unique_ips_per_src_mac"].values - 1.0)
+        # 1. Learned (IP -> MAC) binding table conflicts + live MAC-IP flip-flops (ALL Arpwatch variants)
+        src_ip_col = _pick_col(raw_df, ("src_ip", "ip.src", "ip.src_host", "arp.src.proto_ipv4"))
+        src_mac_col = _pick_col(raw_df, ("src_mac", "eth.src", "arp.src.hw_mac"))
+        if src_ip_col and src_mac_col:
+            s_ips = _safe_str_col(raw_df, src_ip_col)
+            s_macs = _safe_str_col(raw_df, src_mac_col)
+            table_conflict = np.zeros(n, dtype=np.float64)
+            for i, (ip, mac) in enumerate(zip(s_ips, s_macs)):
+                if ip and mac:
+                    known = self.learned_ip_to_mac.get(ip)
+                    if known is not None and known != mac:
+                        table_conflict[i] = 2.0
+            score += table_conflict
 
-        # 2. Unsolicited / gratuitous ARP bursts
+        if "sf_unique_macs_per_src_ip" in sf_df.columns:
+            score += 1.5 * np.maximum(0.0, sf_df["sf_unique_macs_per_src_ip"].values - 1.0)
+        if "sf_mac_ip_binding_churn" in sf_df.columns:
+            score += np.log1p(np.maximum(0.0, sf_df["sf_mac_ip_binding_churn"].values))
+        if "sf_unique_ips_per_src_mac" in sf_df.columns:
+            score += 1.0 * np.maximum(0.0, sf_df["sf_unique_ips_per_src_mac"].values - 1.0)
+
+        if self.variant == "binding_only":
+            return score
+
+        # 2. GARP / ARP burst rate term (Arpwatch_BindingPlusGARP and Arpwatch_Full)
         if self.has_arp and "sf_arp_packet_burst_win" in sf_df.columns:
             grat_r = sf_df["sf_gratuitous_arp_rate_win"].values.astype(np.float64)
             rep_r = sf_df["sf_arp_reply_ratio_win"].values.astype(np.float64)
             burst = sf_df["sf_arp_packet_burst_win"].values.astype(np.float64)
-            # Moderate weight so isolated benign GARP churn stays below sustained spoof bursts
             score += 0.6 * grat_r * np.log1p(burst) + 0.5 * rep_r * np.log1p(burst)
 
-        # 3. DNS response anomaly indicator (when DNS response columns exist)
+        if self.variant == "binding_plus_garp":
+            return score
+
+        # 3. DNS response anomaly term (Arpwatch_Full ONLY)
         if self.has_dns:
             dns_resp_col = _pick_col(raw_df, ("dns.flags.response",))
             dns_ans_col = _pick_col(raw_df, ("dns.count.answers",))
@@ -491,23 +585,6 @@ class RealArpwatchBaseline:
                     score += 0.35 * is_dns_resp * np.log1p(np.maximum(0.0, ans_cnt))
                 else:
                     score += 0.25 * is_dns_resp
-
-        # 4. Fallback for IP-only datasets (e.g. System D ToN-IoT without L2 MAC/ARP)
-        if not self.has_mac_ip and not self.has_arp:
-            if "sf_host_unique_dst_fanout_win" in sf_df.columns:
-                z_fan = np.maximum(
-                    0.0,
-                    (sf_df["sf_host_unique_dst_fanout_win"].values - self.benign_fanout_mean)
-                    / self.benign_fanout_std,
-                )
-                score += z_fan
-            if "sf_host_flow_burst_win" in sf_df.columns:
-                z_burst = np.maximum(
-                    0.0,
-                    (sf_df["sf_host_flow_burst_win"].values - self.benign_burst_mean)
-                    / self.benign_burst_std,
-                )
-                score += 0.5 * z_burst
 
         return score
 
@@ -539,15 +616,263 @@ class RealArpwatchBaseline:
         sf_test_df: pd.DataFrame,
         y_test: np.ndarray,
         benign_churn_mask: Optional[np.ndarray] = None,
+        benign_churn_window_ids: Optional[np.ndarray] = None,
     ) -> Tuple[Dict[str, Any], np.ndarray, np.ndarray]:
         scores = self.score_stream(raw_test_df, sf_test_df)
         preds = (scores >= self.threshold).astype(int)
         metrics = compute_v5_binary_metrics(
-            y_test, scores, threshold=self.threshold, preds_override=preds, benign_churn_mask=benign_churn_mask
+            y_test,
+            scores,
+            threshold=self.threshold,
+            preds_override=preds,
+            benign_churn_mask=benign_churn_mask,
+            benign_churn_window_ids=benign_churn_window_ids,
         )
-        metrics["arpwatch_mode"] = self.mode
+        metrics["rule_name"] = self.rule_name
+        metrics["variant"] = self.variant
         metrics["learned_bindings_count"] = int(len(self.learned_ip_to_mac))
         return metrics, scores, preds
+
+
+def evaluate_rule_variants_for_system(
+    sys_name: str,
+    raw_tr_df: pd.DataFrame,
+    sf_tr_df: pd.DataFrame,
+    y_tr: np.ndarray,
+    raw_va_df: pd.DataFrame,
+    sf_va_df: pd.DataFrame,
+    y_va: np.ndarray,
+    raw_te_df: pd.DataFrame,
+    sf_te_df: pd.DataFrame,
+    y_te: np.ndarray,
+    has_mac_ip: bool,
+    has_ip: bool,
+    window_sec: float = 60.0,
+    benign_churn_mask: Optional[np.ndarray] = None,
+    benign_churn_window_ids: Optional[np.ndarray] = None,
+    refit_on_full_train: bool = True,
+    raw_full_tr_df: Optional[pd.DataFrame] = None,
+    sf_full_tr_df: Optional[pd.DataFrame] = None,
+    y_full_tr: Optional[np.ndarray] = None,
+) -> Tuple[Dict[str, Any], str, Optional[np.ndarray], Optional[np.ndarray]]:
+    """Evaluate honest system-appropriate ablated rule baselines.
+
+    - MAC-bearing systems (B, E): evaluates `Arpwatch_BindingOnly`, `Arpwatch_BindingPlusGARP`, `Arpwatch_Full`.
+    - IP-only System D (ToN-IoT): evaluates `Host_Fanout_Rule`.
+    - MAC-free System A (Edge-IIoTset): returns `NA_No_MAC`.
+    - Identifier-free System C (CICIoT2023): returns `NA_Identifier_Free`.
+    Returns: (all_variants_dict, primary_rule_name, primary_scores, primary_preds)
+    """
+    if sys_name == "System C" or (not has_mac_ip and not has_ip):
+        return (
+            {
+                "primary_rule_name": "NA_Identifier_Free",
+                "NA_Identifier_Free": {
+                    "rule_name": "NA_Identifier_Free",
+                    "available": False,
+                    "note": "Identifier-free dataset (no raw IP/MAC/ARP columns).",
+                },
+            },
+            "NA_Identifier_Free",
+            None,
+            None,
+        )
+
+    if sys_name == "System A" or (not has_mac_ip and sys_name != "System D"):
+        return (
+            {
+                "primary_rule_name": "NA_No_MAC",
+                "NA_No_MAC": {
+                    "rule_name": "NA_No_MAC",
+                    "available": False,
+                    "note": "Dataset lacks Layer-2 MAC addresses; MAC-binding Arpwatch is not applicable.",
+                },
+            },
+            "NA_No_MAC",
+            None,
+            None,
+        )
+
+    def _run_one(variant: str) -> Tuple[Dict[str, Any], np.ndarray, np.ndarray]:
+        r = RealArpwatchBaseline(window_sec=window_sec, variant=variant)
+        r.fit_bindings(raw_tr_df, y_tr, sf_tr_df)
+        r.tune_threshold(raw_va_df, sf_va_df, y_va)
+        if refit_on_full_train and raw_full_tr_df is not None and sf_full_tr_df is not None and y_full_tr is not None:
+            r.fit_bindings(raw_full_tr_df, y_full_tr, sf_full_tr_df)
+        return r.evaluate(
+            raw_te_df,
+            sf_te_df,
+            y_te,
+            benign_churn_mask=benign_churn_mask,
+            benign_churn_window_ids=benign_churn_window_ids,
+        )
+
+    if not has_mac_ip:
+        # System D (ToN-IoT): IP-only host fan-out rule (NEVER called Arpwatch)
+        m_hf, s_hf, p_hf = _run_one("host_fanout")
+        return (
+            {
+                "primary_rule_name": "Host_Fanout_Rule",
+                "Host_Fanout_Rule": m_hf,
+            },
+            "Host_Fanout_Rule",
+            s_hf,
+            p_hf,
+        )
+
+    # True L2 MAC-IP systems (B and E): all 3 explicitly ablated Arpwatch variants
+    out: Dict[str, Any] = {"primary_rule_name": "Arpwatch_Full"}
+    primary_s = None
+    primary_p = None
+    for var_key, disp_name in [
+        ("binding_only", "Arpwatch_BindingOnly"),
+        ("binding_plus_garp", "Arpwatch_BindingPlusGARP"),
+        ("full", "Arpwatch_Full"),
+    ]:
+        mv, sv, pv = _run_one(var_key)
+        out[disp_name] = mv
+        if disp_name == "Arpwatch_Full":
+            primary_s, primary_p = sv, pv
+    return out, "Arpwatch_Full", primary_s, primary_p
+
+
+def block_bootstrap_60s_compare(
+    y_test: np.ndarray,
+    timestamps_test: np.ndarray,
+    model_scores: Dict[str, np.ndarray],
+    model_preds: Dict[str, np.ndarray],
+    pairs: List[Tuple[str, str]],
+    block_sec: float = 60.0,
+    n_bootstrap: int = 5000,
+    random_state: int = 42,
+) -> Dict[str, Any]:
+    """Vectorized B=5000 time-block bootstrap (block_sec=60s >= W) with explicit Holm-Bonferroni family logging."""
+    ts = np.asarray(timestamps_test, dtype=np.float64)
+    span = float(np.nanmax(ts) - np.nanmin(ts)) if len(ts) else 0.0
+    eff_block = (block_sec * 1000.0) if span > 1e5 else float(block_sec)
+    t_rel = ts - np.nanmin(ts)
+    block_ids = np.floor(t_rel / max(eff_block, 1.0)).astype(int)
+    _, inv = np.unique(block_ids, return_inverse=True)
+    n_blocks = int(inv.max()) + 1
+    y_pos = (y_test == 1).astype(np.int64)
+
+    all_names = list(model_scores.keys())
+    f1_stats, pr_bins = {}, {}
+    obs_pr, obs_f1, obs_mcc = {}, {}, {}
+
+    for mname in all_names:
+        p = np.asarray(model_preds[mname], dtype=int)
+        s = np.asarray(model_scores[mname], dtype=np.float64)
+        p_pos = (p == 1).astype(np.int64)
+        tp = np.bincount(inv, weights=(p_pos & y_pos), minlength=n_blocks).astype(np.float64)
+        fp = np.bincount(inv, weights=(p_pos & (1 - y_pos)), minlength=n_blocks).astype(np.float64)
+        fn = np.bincount(inv, weights=((1 - p_pos) & y_pos), minlength=n_blocks).astype(np.float64)
+        tn = np.bincount(inv, weights=((1 - p_pos) & (1 - y_pos)), minlength=n_blocks).astype(np.float64)
+        f1_stats[mname] = (tp, fp, fn, tn)
+
+        uniq = np.unique(s)
+        if len(uniq) <= 256:
+            bin_ids = (len(uniq) - 1) - np.searchsorted(uniq, s)
+            k_bins = len(uniq)
+        else:
+            thrs = np.unique(np.percentile(s, np.linspace(0, 100, 257)))
+            k_bins = max(1, len(thrs) - 1)
+            bin_ids = (k_bins - 1) - np.clip(np.searchsorted(thrs[1:], s, side="right"), 0, k_bins - 1)
+        pos_m = np.zeros((n_blocks, k_bins), dtype=np.float32)
+        neg_m = np.zeros((n_blocks, k_bins), dtype=np.float32)
+        np.add.at(pos_m, (inv[y_test == 1], bin_ids[y_test == 1]), 1.0)
+        np.add.at(neg_m, (inv[y_test == 0], bin_ids[y_test == 0]), 1.0)
+        pr_bins[mname] = (pos_m, neg_m)
+
+        obs_pr[mname] = float(average_precision_score(y_test, s)) if len(np.unique(y_test)) == 2 else float("nan")
+        obs_f1[mname] = float(f1_score(y_test, p, zero_division=0))
+        obs_mcc[mname] = float(matthews_corrcoef(y_test, p)) if len(np.unique(y_test)) == 2 else 0.0
+
+    rng = np.random.default_rng(random_state)
+    probs_b = np.full(n_blocks, 1.0 / n_blocks, dtype=np.float64)
+    chunk = 500
+    d_pr = {pair: np.empty(n_bootstrap, dtype=np.float64) for pair in pairs}
+    d_f1 = {pair: np.empty(n_bootstrap, dtype=np.float64) for pair in pairs}
+    d_mcc = {pair: np.empty(n_bootstrap, dtype=np.float64) for pair in pairs}
+
+    for start in range(0, n_bootstrap, chunk):
+        end = min(start + chunk, n_bootstrap)
+        m = end - start
+        counts = rng.multinomial(n_blocks, probs_b, size=m).astype(np.float64)
+        counts_f32 = counts.astype(np.float32)
+
+        f1_b, pr_b, mcc_b = {}, {}, {}
+        for mname in all_names:
+            tp_v, fp_v, fn_v, tn_v = f1_stats[mname]
+            TP, FP, FN, TN = counts @ tp_v, counts @ fp_v, counts @ fn_v, counts @ tn_v
+            den_f1 = 2.0 * TP + FP + FN
+            f1_b[mname] = np.divide(2.0 * TP, den_f1, out=np.zeros_like(den_f1), where=den_f1 > 0)
+            den_mcc = np.sqrt(np.maximum((TP + FP) * (TP + FN) * (TN + FP) * (TN + FN), 0.0))
+            mcc_b[mname] = np.divide(TP * TN - FP * FN, den_mcc, out=np.zeros_like(den_mcc), where=den_mcc > 0)
+
+            pos_m, neg_m = pr_bins[mname]
+            tp_k = (counts_f32 @ pos_m).astype(np.float64)
+            fp_k = (counts_f32 @ neg_m).astype(np.float64)
+            cum_tp = np.cumsum(tp_k, axis=1)
+            cum_fp = np.cumsum(fp_k, axis=1)
+            tot_p = cum_tp[:, -1:]
+            prec = cum_tp / np.maximum(cum_tp + cum_fp, 1.0)
+            rec = cum_tp / np.maximum(tot_p, 1.0)
+            pr_b[mname] = np.sum(prec * np.diff(rec, axis=1, prepend=0.0), axis=1)
+
+        for pair in pairs:
+            a, b = pair
+            d_pr[pair][start:end] = pr_b[a] - pr_b[b]
+            d_f1[pair][start:end] = f1_b[a] - f1_b[b]
+            d_mcc[pair][start:end] = mcc_b[a] - mcc_b[b]
+
+    p_floor = 1.0 / (n_bootstrap + 1.0)
+    family_members = [f"{a}__vs__{b}" for a, b in pairs]
+
+    def _summarize(obs_dict: Dict[str, float], boot_dict: Dict[Tuple[str, str], np.ndarray]) -> Dict[str, Any]:
+        out = {}
+        raw_ps = []
+        keys = []
+        for pair in pairs:
+            a, b = pair
+            key = f"{a}__vs__{b}"
+            keys.append(key)
+            arr = boot_dict[pair]
+            obs_delta = obs_dict[a] - obs_dict[b]
+            ci = [round(float(np.percentile(arr, 2.5)), 4), round(float(np.percentile(arr, 97.5)), 4)]
+            n_le = int(np.sum(arr <= 0.0))
+            n_ge = int(np.sum(arr >= 0.0))
+            p_raw = min(1.0, (2.0 * min(n_le, n_ge) + 1.0) / (n_bootstrap + 1.0))
+            at_floor = bool(min(n_le, n_ge) == 0)
+            raw_ps.append(p_raw)
+            out[key] = {
+                "model_a": a,
+                "model_b": b,
+                "mean_a": round(obs_dict[a], 4),
+                "mean_b": round(obs_dict[b], 4),
+                "delta": round(obs_delta, 4),
+                "delta_95ci": ci,
+                "p_raw": round(float(p_raw), 6),
+                "p_raw_at_resolution_floor": at_floor,
+                "p_raw_reporting": f"p < {p_floor:.4g}" if at_floor else f"p = {p_raw:.6f}",
+            }
+        rej, p_holm, _, _ = multipletests(raw_ps, alpha=0.05, method="holm")
+        for k, hp, sig in zip(keys, p_holm, rej):
+            out[k]["p_holm"] = round(float(hp), 6)
+            out[k]["significant_holm_0.05"] = bool(sig)
+        return out
+
+    return {
+        "n_time_blocks": int(n_blocks),
+        "block_sec": float(block_sec),
+        "n_bootstrap": int(n_bootstrap),
+        "p_resolution_floor": round(p_floor, 6),
+        "holm_family_size": int(len(family_members)),
+        "holm_family_members": family_members,
+        "pr_auc_comparisons": _summarize(obs_pr, d_pr),
+        "mcc_comparisons": _summarize(obs_mcc, d_mcc),
+        "val_tuned_f1_comparisons": _summarize(obs_f1, d_f1),
+    }
 
 
 def _eval_feature_matrix(
@@ -560,6 +885,7 @@ def _eval_feature_matrix(
     val_eval_fn: Callable,
     random_state: int = 42,
     benign_churn_mask: Optional[np.ndarray] = None,
+    benign_churn_window_ids: Optional[np.ndarray] = None,
 ) -> Dict[str, Any]:
     """Evaluate RF (default + val-tuned + MCC + normalized lift) + MitM-only retrieval P@1/P@3/MRR."""
     metrics = val_eval_fn(
@@ -570,11 +896,15 @@ def _eval_feature_matrix(
     preds_vt = metrics.pop("_preds_vt")
     metrics.pop("_clf", None)
 
-    v5_m = compute_v5_binary_metrics(
-        y_te, probs, threshold=metrics["val_threshold"], preds_override=preds_vt,
+    v6_m = compute_v5_binary_metrics(
+        y_te,
+        probs,
+        threshold=metrics["val_threshold"],
+        preds_override=preds_vt,
         benign_churn_mask=benign_churn_mask,
+        benign_churn_window_ids=benign_churn_window_ids,
     )
-    metrics.update(v5_m)
+    metrics.update(v6_m)
 
     scaler = StandardScaler()
     X_tr_s = scaler.fit_transform(X_tr).astype(np.float32)
@@ -607,22 +937,20 @@ def run_stateful_layer2_experiment(
     random_state: int = 42,
     precomputed_sf_full: Optional[Tuple[pd.DataFrame, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """Run v5 Causal Streaming Stateful Experiment + Real Learned Binding-Table Arpwatch on Stage 4 & 5."""
+    """Run v6 Causal Streaming Stateful Experiment + 3-Variant Ablated Arpwatch / Host_Fanout_Rule on Stage 4 & 5."""
     sys_name = meta["system"]
     raw_df = meta["raw_unstripped_df"]
     timestamps = meta.get("timestamps")
     session_ids = meta.get("session_ids")
     benign_churn_all = meta.get("benign_churn_mask")
+    benign_churn_wids_all = meta.get("benign_churn_window_ids")
     benign_churn_te = benign_churn_all[data_stage4.test_idx] if benign_churn_all is not None else None
+    benign_churn_wids_te = benign_churn_wids_all[data_stage4.test_idx] if benign_churn_wids_all is not None else None
 
     t_fe0 = time.perf_counter()
     if precomputed_sf_full is not None:
         sf_full_df, sf_info = precomputed_sf_full
     else:
-        print(
-            f"    [Task 5/{sys_name}] Computing CAUSAL streaming stateful features on full stream (n={len(raw_df)})...",
-            flush=True,
-        )
         sf_full_df, sf_info = compute_causal_stateful_features_stream(
             raw_df, timestamps, window_sec=60.0, session_ids=session_ids
         )
@@ -644,6 +972,7 @@ def run_stateful_layer2_experiment(
     )
 
     stateful_available = X_sf_tr.shape[1] > 0
+    sf_proximity_s4 = compute_stateful_space_proximity(X_sf_tr, X_sf_te) if stateful_available else {"available": False}
 
     t_sf0 = time.perf_counter()
     if stateful_available:
@@ -651,28 +980,48 @@ def run_stateful_layer2_experiment(
             X_sf_tr, data_stage4.y_train, data_stage4.groups_train,
             X_sf_te, data_stage4.y_test,
             rf_template=rf_template, val_eval_fn=val_eval_fn,
-            random_state=random_state, benign_churn_mask=benign_churn_te,
+            random_state=random_state,
+            benign_churn_mask=benign_churn_te,
+            benign_churn_window_ids=benign_churn_wids_te,
         )
-
-        # Fit Real Learned Binding-Table Arpwatch strictly on internal train fold, tune threshold on internal val fold
         raw_tr_sub = raw_df.iloc[data_stage4.train_idx].reset_index(drop=True)
         raw_te_sub = raw_df.iloc[data_stage4.test_idx].reset_index(drop=True)
         v_tr, v_va = val_split_fn(
             X_sf_tr, data_stage4.y_train, data_stage4.groups_train, is_group_split=True, random_state=random_state
         )
-        arp = RealArpwatchBaseline(window_sec=60.0)
-        arp.fit_bindings(raw_tr_sub.iloc[v_tr], data_stage4.y_train[v_tr], sf_train_df.iloc[v_tr])
-        arp.tune_threshold(raw_tr_sub.iloc[v_va], sf_train_df.iloc[v_va], data_stage4.y_train[v_va])
-        # Refit binding table on full benign training split (keeping validation-tuned threshold!)
-        arp.fit_bindings(raw_tr_sub, data_stage4.y_train, sf_train_df)
-        cached_rule_res, _, _ = arp.evaluate(raw_te_sub, sf_test_df, data_stage4.y_test, benign_churn_mask=benign_churn_te)
+        rule_variants_dict, primary_rule_name, _, _ = evaluate_rule_variants_for_system(
+            sys_name=sys_name,
+            raw_tr_df=raw_tr_sub.iloc[v_tr],
+            sf_tr_df=sf_train_df.iloc[v_tr],
+            y_tr=data_stage4.y_train[v_tr],
+            raw_va_df=raw_tr_sub.iloc[v_va],
+            sf_va_df=sf_train_df.iloc[v_va],
+            y_va=data_stage4.y_train[v_va],
+            raw_te_df=raw_te_sub,
+            sf_te_df=sf_test_df,
+            y_te=data_stage4.y_test,
+            has_mac_ip=bool(sf_info.get("has_mac_ip", False)),
+            has_ip=bool(sf_info.get("has_ip", False)),
+            window_sec=60.0,
+            benign_churn_mask=benign_churn_te,
+            benign_churn_window_ids=benign_churn_wids_te,
+            refit_on_full_train=True,
+            raw_full_tr_df=raw_tr_sub,
+            sf_full_tr_df=sf_train_df,
+            y_full_tr=data_stage4.y_train,
+        )
+        cached_primary_rule = rule_variants_dict[primary_rule_name]
     else:
         cached_stateful_res = {"available": False, "note": "Identifier-free dataset (no raw IP/MAC/ARP columns)"}
-        cached_rule_res = {"available": False, "note": "Identifier-free dataset (no raw IP/MAC/ARP columns)"}
+        primary_rule_name = "NA_Identifier_Free"
+        rule_variants_dict = {
+            "primary_rule_name": primary_rule_name,
+            primary_rule_name: {"rule_name": primary_rule_name, "available": False, "note": "Identifier-free dataset"},
+        }
+        cached_primary_rule = rule_variants_dict[primary_rule_name]
 
     print(
-        f"    [Task 5/{sys_name}] Stateful-only RF + Real Arpwatch done in {time.perf_counter() - t_sf0:.2f}s "
-        f"(available={stateful_available}).",
+        f"    [Task 5/{sys_name}] Stateful-only RF + Rule variants ({primary_rule_name}) done in {time.perf_counter() - t_sf0:.2f}s.",
         flush=True,
     )
 
@@ -682,7 +1031,9 @@ def run_stateful_layer2_experiment(
             stage_prep.X_train_raw, stage_prep.y_train, stage_prep.groups_train,
             stage_prep.X_test_raw, stage_prep.y_test,
             rf_template=rf_template, val_eval_fn=val_eval_fn,
-            random_state=random_state, benign_churn_mask=benign_churn_te,
+            random_state=random_state,
+            benign_churn_mask=benign_churn_te,
+            benign_churn_window_ids=benign_churn_wids_te,
         )
         if stateful_available:
             X_comb_tr = np.hstack([stage_prep.X_train_raw, X_sf_tr])
@@ -691,7 +1042,9 @@ def run_stateful_layer2_experiment(
                 X_comb_tr, stage_prep.y_train, stage_prep.groups_train,
                 X_comb_te, stage_prep.y_test,
                 rf_template=rf_template, val_eval_fn=val_eval_fn,
-                random_state=random_state, benign_churn_mask=benign_churn_te,
+                random_state=random_state,
+                benign_churn_mask=benign_churn_te,
+                benign_churn_window_ids=benign_churn_wids_te,
             )
         else:
             combined_res = {"available": False, "note": "Identifier-free dataset"}
@@ -701,6 +1054,7 @@ def run_stateful_layer2_experiment(
             flush=True,
         )
         return {
+            "clustering_feature_set": "stateless_standardized_features",
             "n_train": int(len(stage_prep.y_train)),
             "n_test": int(len(stage_prep.y_test)),
             "pi_train": round(float((stage_prep.y_train == 1).mean()), 4),
@@ -708,18 +1062,281 @@ def run_stateful_layer2_experiment(
             "stateless_only": stateless_res,
             "stateful_only": cached_stateful_res,
             "stateless_plus_stateful": combined_res,
-            "real_arpwatch_baseline": cached_rule_res,
+            "primary_rule_name": primary_rule_name,
+            "primary_rule_baseline": cached_primary_rule,
+            "rule_ablation_variants": rule_variants_dict,
         }
 
     return {
         "system": sys_name,
+        "clustering_feature_set": "stateless_standardized_features",
         "stateful_available": stateful_available,
         "stateful_provenance": meta.get("stateful_provenance", {}),
         "stateful_engineering_metadata": sf_info,
+        "stateful_space_nn_proximity_stage4": sf_proximity_s4,
         "timing_seconds": {"causal_feature_engineering": round(fe_sec, 4)},
         "stage5_shortcuts_dropped": dropped_s5,
         "stage4_eps_0_01": _run_stage_block(data_stage4, "Stage 4"),
         "stage5_shortcut_ablated": _run_stage_block(data_stage5, "Stage 5"),
+    }
+
+
+def run_time_purged_prequential_evaluation(
+    X_df: pd.DataFrame,
+    y: np.ndarray,
+    meta: Dict[str, Any],
+    sf_full_df: pd.DataFrame,
+    sf_info: Dict[str, Any],
+    rf_template: RandomForestClassifier,
+    embargo_sec: float = 60.0,
+    n_bootstrap: int = 5000,
+    random_state: int = 42,
+) -> Dict[str, Any]:
+    """Task 2 (v6): Time-purged chronological 70/30 + 3-fold expanding-window prequential evaluation (embargo >= W=60s).
+
+    Rules out temporal leakage on Systems B (timestamped) and D (stream-ordered) by training strictly on
+    past traffic, purging a gap >= 60s, and testing strictly on future traffic with 60s block-bootstrap 95% CIs
+    plus stateful feature-space nearest-neighbor proximity audit.
+    """
+    sys_name = meta["system"]
+    raw_df = meta["raw_unstripped_df"]
+    timestamps = meta.get("timestamps")
+    n = len(y)
+
+    if timestamps is not None and len(timestamps) == n:
+        ts_arr = np.asarray(timestamps, dtype=np.float64)
+        span = float(np.nanmax(ts_arr) - np.nanmin(ts_arr))
+        is_ms = span > 1e5
+        embargo_units = float(embargo_sec * 1000.0) if is_ms else float(embargo_sec)
+        order = np.argsort(ts_arr, kind="mergesort")
+        ts_ord = ts_arr[order]
+        ordering_mode = f"timestamp_sorted ({meta.get('timestamp_col')}, units={'ms' if is_ms else 'sec'})"
+    else:
+        # Stream-ordered fallback (embargo = 200 rows)
+        order = np.arange(n, dtype=int)
+        ts_ord = np.arange(n, dtype=np.float64)
+        embargo_units = 200.0
+        ordering_mode = "stream_row_ordered (embargo=200 rows)"
+
+    df_clean, num_cols, cat_cols = clean_and_coerce_features(X_df)
+    X_sf_all = sf_full_df.values.astype(np.float32)
+
+    def _tune_thr(val_probs: np.ndarray, y_va: np.ndarray) -> float:
+        grid = np.linspace(0.05, 0.95, 181)
+        bt, bf = 0.50, -1.0
+        for thr in grid:
+            fv = float(f1_score(y_va, (val_probs >= thr).astype(int), zero_division=0))
+            if fv > bf + 1e-12 or (abs(fv - bf) <= 1e-12 and abs(thr - 0.5) < abs(bt - 0.5)):
+                bf, bt = fv, float(thr)
+        return round(bt, 4)
+
+    def _eval_chronological_window(
+        tr_idx: np.ndarray,
+        te_idx: np.ndarray,
+        purged_count: int,
+        run_boot: bool = True,
+    ) -> Dict[str, Any]:
+        # Internal chronological 80/20 validation fold inside train (with embargo!) for leak-free threshold tuning
+        tr_ts = ts_arr[tr_idx] if timestamps is not None else np.arange(len(tr_idx), dtype=np.float64)
+        val_cut_pos = int(round(len(tr_idx) * 0.80))
+        t_val_cut = float(tr_ts[min(val_cut_pos, len(tr_idx) - 1)])
+        v_tr_local = np.where(tr_ts <= t_val_cut)[0]
+        v_va_local = np.where(tr_ts >= t_val_cut + embargo_units)[0]
+        if len(v_tr_local) < 20 or len(v_va_local) < 20 or len(np.unique(y[tr_idx[v_tr_local]])) < 2 or len(np.unique(y[tr_idx[v_va_local]])) < 2:
+            # Fallback chronological 80/20 inside train without extra gap if train window is short
+            v_tr_local = np.arange(0, val_cut_pos)
+            v_va_local = np.arange(val_cut_pos, len(tr_idx))
+            if len(np.unique(y[tr_idx[v_va_local]])) < 2 or len(np.unique(y[tr_idx[v_tr_local]])) < 2:
+                # Stratified fallback strictly inside train
+                pos_l = np.where(y[tr_idx] == 1)[0]
+                neg_l = np.where(y[tr_idx] == 0)[0]
+                v_tr_local = np.sort(np.concatenate([pos_l[: max(1, int(0.8 * len(pos_l)))], neg_l[: max(1, int(0.8 * len(neg_l)))]]))
+                v_va_local = np.setdiff1d(np.arange(len(tr_idx)), v_tr_local)
+
+        dummy_groups = np.arange(n, dtype=int)
+        prep = _fit_transform_on_indices(
+            df_clean=df_clean, numeric_cols=num_cols, categorical_cols=cat_cols,
+            y=y, train_idx=tr_idx, test_idx=te_idx, groups=dummy_groups,
+            n_pca=16, random_state=random_state, split_mode="time_purged_embargo",
+        )
+        X_sf_tr = X_sf_all[tr_idx]
+        X_sf_te = X_sf_all[te_idx]
+        X_cb_tr = np.hstack([prep.X_train_raw, X_sf_tr])
+        X_cb_te = np.hstack([prep.X_test_raw, X_sf_te])
+
+        def _fit_eval(X_tr_m: np.ndarray, X_te_m: np.ndarray) -> Tuple[Dict[str, Any], np.ndarray, np.ndarray]:
+            m_v = clone(rf_template)
+            m_v.fit(X_tr_m[v_tr_local], y[tr_idx[v_tr_local]])
+            thr = _tune_thr(m_v.predict_proba(X_tr_m[v_va_local])[:, 1], y[tr_idx[v_va_local]])
+            m_f = clone(rf_template)
+            m_f.fit(X_tr_m, y[tr_idx])
+            sc = m_f.predict_proba(X_te_m)[:, 1]
+            pr = (sc >= thr).astype(int)
+            return compute_v5_binary_metrics(y[te_idx], sc, threshold=thr, preds_override=pr), sc, pr
+
+        m_sl, s_sl, p_sl = _fit_eval(prep.X_train_raw, prep.X_test_raw)
+        m_sf, s_sf, p_sf = _fit_eval(X_sf_tr, X_sf_te)
+        m_cb, s_cb, p_cb = _fit_eval(X_cb_tr, X_cb_te)
+
+        # Evaluate ablated rule baseline(s)
+        raw_tr_sub = raw_df.iloc[tr_idx].reset_index(drop=True)
+        raw_te_sub = raw_df.iloc[te_idx].reset_index(drop=True)
+        sf_tr_sub = sf_full_df.iloc[tr_idx].reset_index(drop=True)
+        sf_te_sub = sf_full_df.iloc[te_idx].reset_index(drop=True)
+        rule_dict, primary_rule_name, s_rule, p_rule = evaluate_rule_variants_for_system(
+            sys_name=sys_name,
+            raw_tr_df=raw_tr_sub.iloc[v_tr_local],
+            sf_tr_df=sf_tr_sub.iloc[v_tr_local],
+            y_tr=y[tr_idx[v_tr_local]],
+            raw_va_df=raw_tr_sub.iloc[v_va_local],
+            sf_va_df=sf_tr_sub.iloc[v_va_local],
+            y_va=y[tr_idx[v_va_local]],
+            raw_te_df=raw_te_sub,
+            sf_te_df=sf_te_sub,
+            y_te=y[te_idx],
+            has_mac_ip=bool(sf_info.get("has_mac_ip", False)),
+            has_ip=bool(sf_info.get("has_ip", False)),
+            window_sec=embargo_sec,
+            refit_on_full_train=True,
+            raw_full_tr_df=raw_tr_sub,
+            sf_full_tr_df=sf_tr_sub,
+            y_full_tr=y[tr_idx],
+        )
+
+        # Nearest-neighbor proximity in standardized stateful feature space
+        sf_prox = compute_stateful_space_proximity(X_sf_tr, X_sf_te)
+
+        out: Dict[str, Any] = {
+            "n_train": int(len(tr_idx)),
+            "n_purged_embargo": int(purged_count),
+            "n_test": int(len(te_idx)),
+            "pi_train": round(float((y[tr_idx] == 1).mean()), 4),
+            "pi_test": round(float((y[te_idx] == 1).mean()), 4),
+            "embargo_sec": float(embargo_sec),
+            "stateful_space_nn_proximity": sf_prox,
+            "stateless_only": m_sl,
+            "stateful_only": m_sf,
+            "combined_rf": m_cb,
+            "primary_rule_name": primary_rule_name,
+            "rule_ablation_variants": rule_dict,
+        }
+
+        if run_boot and len(np.unique(y[te_idx])) == 2:
+            model_sc = {
+                "Combined RF": s_cb,
+                "Stateful-Only RF": s_sf,
+                "Stateless-Only RF": s_sl,
+            }
+            model_pr = {
+                "Combined RF": p_cb,
+                "Stateful-Only RF": p_sf,
+                "Stateless-Only RF": p_sl,
+            }
+            pairs: List[Tuple[str, str]] = [
+                ("Combined RF", "Stateless-Only RF"),
+                ("Stateful-Only RF", "Stateless-Only RF"),
+                ("Combined RF", "Stateful-Only RF"),
+            ]
+            if s_rule is not None and p_rule is not None:
+                model_sc[primary_rule_name] = s_rule
+                model_pr[primary_rule_name] = p_rule
+                pairs.extend(
+                    [
+                        ("Combined RF", primary_rule_name),
+                        ("Stateful-Only RF", primary_rule_name),
+                    ]
+                )
+            ts_te = ts_arr[te_idx] if timestamps is not None else np.arange(len(te_idx), dtype=np.float64)
+            out["block_bootstrap_60s"] = block_bootstrap_60s_compare(
+                y_test=y[te_idx],
+                timestamps_test=ts_te,
+                model_scores=model_sc,
+                model_preds=model_pr,
+                pairs=pairs,
+                block_sec=60.0,
+                n_bootstrap=n_bootstrap,
+                random_state=random_state,
+            )
+        return out
+
+    # 1. Chronological 70/30 Train-on-Past / Test-on-Future with Embargo >= 60s
+    chosen_cut = None
+    for frac in (0.70, 0.65, 0.75, 0.60, 0.55, 0.80, 0.50, 0.40, 0.85):
+        cut_pos = int(round(n * frac))
+        t_cut = float(ts_ord[min(cut_pos, n - 1)])
+        tr_c = order[ts_ord <= t_cut]
+        te_c = order[ts_ord >= t_cut + embargo_units]
+        purged_c = int(((ts_ord > t_cut) & (ts_ord < t_cut + embargo_units)).sum())
+        if len(tr_c) >= 100 and len(te_c) >= 100 and len(np.unique(y[tr_c])) == 2 and len(np.unique(y[te_c])) == 2:
+            chosen_cut = (frac, tr_c, te_c, purged_c)
+            break
+
+    chrono_70_30: Dict[str, Any] = {}
+    if chosen_cut is not None:
+        frac, tr_c, te_c, purged_c = chosen_cut
+        chrono_70_30 = _eval_chronological_window(tr_c, te_c, purged_c, run_boot=True)
+        chrono_70_30["cut_fraction"] = float(frac)
+    else:
+        chrono_70_30 = {
+            "available": False,
+            "note": "No chronological split point with embargo>=60s contained both classes in both past and future.",
+        }
+
+    # 2. 3-Fold Expanding-Window Prequential Evaluation (each fold separated by Embargo >= 60s)
+    # Build 3 expanding windows on the time-ordered stream: (train_end_frac, test_end_frac)
+    preq_folds: List[Dict[str, Any]] = []
+    # Find spans where positive class exists so folds are meaningful
+    fold_specs = [(0.40, 0.60), (0.60, 0.80), (0.80, 1.00)]
+    for fold_i, (tr_end_f, te_end_f) in enumerate(fold_specs, start=1):
+        tr_pos = int(round(n * tr_end_f))
+        te_end_pos = min(n - 1, int(round(n * te_end_f)) - 1)
+        t_tr_end = float(ts_ord[min(tr_pos, n - 1)])
+        t_te_end = float(ts_ord[te_end_pos])
+        tr_f = order[ts_ord <= t_tr_end]
+        purged_f = int(((ts_ord > t_tr_end) & (ts_ord < t_tr_end + embargo_units)).sum())
+        te_f = order[(ts_ord >= t_tr_end + embargo_units) & (ts_ord <= t_te_end)]
+        if len(tr_f) >= 50 and len(te_f) >= 50 and len(np.unique(y[tr_f])) == 2 and len(np.unique(y[te_f])) == 2:
+            f_res = _eval_chronological_window(tr_f, te_f, purged_f, run_boot=True)
+            f_res["fold"] = fold_i
+            f_res["window_spec"] = f"Train [0..{int(tr_end_f*100)}%] -> Embargo {embargo_sec}s -> Test [{int(tr_end_f*100)}%+emb..{int(te_end_f*100)}%]"
+            preq_folds.append(f_res)
+        else:
+            preq_folds.append(
+                {
+                    "fold": fold_i,
+                    "window_spec": f"Train [0..{int(tr_end_f*100)}%] -> Embargo {embargo_sec}s -> Test [{int(tr_end_f*100)}%+emb..{int(te_end_f*100)}%]",
+                    "skipped_single_class": True,
+                    "n_train": int(len(tr_f)),
+                    "n_purged_embargo": int(purged_f),
+                    "n_test": int(len(te_f)),
+                    "pi_train": round(float(y[tr_f].mean()), 4) if len(tr_f) else None,
+                    "pi_test": round(float(y[te_f].mean()), 4) if len(te_f) else None,
+                }
+            )
+
+    # Aggregate mean +/- SD across valid prequential folds
+    valid_folds = [f for f in preq_folds if not f.get("skipped_single_class")]
+    preq_summary: Dict[str, Any] = {"n_valid_folds": len(valid_folds), "n_total_folds": len(preq_folds)}
+    if valid_folds:
+        for mk in ("stateless_only", "stateful_only", "combined_rf"):
+            preq_summary[mk] = {}
+            for metric_name in ("pr_auc", "normalized_lift", "mcc", "f1_val_tuned"):
+                vals = [f[mk][metric_name] for f in valid_folds if f[mk].get(metric_name) is not None]
+                if vals:
+                    preq_summary[mk][metric_name] = {
+                        "mean": round(float(np.mean(vals)), 4),
+                        "std": round(float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0, 4),
+                    }
+
+    return {
+        "system": sys_name,
+        "ordering_mode": ordering_mode,
+        "embargo_sec": float(embargo_sec),
+        "chronological_70_30_embargo": chrono_70_30,
+        "expanding_window_3fold_prequential": {
+            "summary": preq_summary,
+            "folds": preq_folds,
+        },
     }
 
 
@@ -768,7 +1385,11 @@ def run_planted_shortcut_synthetic_audit(
     host_id_col = [f"10.{(b // 250) % 255}.{b % 255}.1" for b in session_ids]
 
     rf_tmpl = RandomForestClassifier(
-        n_estimators=100, max_depth=15, class_weight="balanced", random_state=random_state, n_jobs=-1
+        n_estimators=100,
+        max_depth=15,
+        class_weight="balanced",
+        random_state=random_state,
+        n_jobs=2 if os.name == "nt" else -1,
     )
 
     results: Dict[str, Any] = {
@@ -802,20 +1423,15 @@ def run_planted_shortcut_synthetic_audit(
             rf_template=rf_tmpl, is_group_split=False, random_state=random_state,
         )
         d3 = group_aware_split_and_transform(df_feat, y, test_size=0.30, dedup_mode="exact", random_state=random_state)
-        m3 = val_eval_fn(
+        stages_out["stage3_exact_group"] = val_eval_fn(
             d3.X_train_raw, d3.y_train, d3.groups_train, d3.X_test_raw, d3.y_test,
             rf_template=rf_tmpl, is_group_split=True, random_state=random_state,
         )
-        m3["unique_groups"] = d3.n_unique_groups
-        stages_out["stage3_exact_group"] = m3
-
         d4 = group_aware_split_and_transform(df_feat, y, test_size=0.30, dedup_mode="epsilon", eps=0.01, random_state=random_state)
-        m4 = val_eval_fn(
+        stages_out["stage4_distance_eps_0_01"] = val_eval_fn(
             d4.X_train_raw, d4.y_train, d4.groups_train, d4.X_test_raw, d4.y_test,
             rf_template=rf_tmpl, is_group_split=True, random_state=random_state,
         )
-        m4["unique_groups"] = d4.n_unique_groups
-        stages_out["stage4_distance_eps_0_01"] = m4
         results["regimes"][regime_name] = stages_out
 
     return results

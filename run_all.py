@@ -1,4 +1,4 @@
-"""Single-command v5 IEEE reproduction script supporting Systems A, B, C, D, and E (6-session lab)."""
+"""Single-command v6 IEEE reproduction script supporting Systems A-E (7-session lab, time-purged embargo, 3-variant Arpwatch, S7 TTD)."""
 
 from __future__ import annotations
 
@@ -61,8 +61,8 @@ from src.explain import (
 from src.lab_loader import (
     generate_synthetic_lab_system,
     load_system_e_lab,
-    run_lab_cross_session_evaluation_v5,
-    run_system_e_sensitivity_and_ablations,
+    run_lab_cross_session_evaluation_v6,
+    run_system_e_sensitivity_and_ablations_v6,
 )
 from src.preprocess import (
     clean_and_coerce_features,
@@ -81,6 +81,7 @@ from src.stateful import (
     compute_causal_stateful_features_stream,
     run_planted_shortcut_synthetic_audit,
     run_stateful_layer2_experiment,
+    run_time_purged_prequential_evaluation,
 )
 
 
@@ -140,19 +141,23 @@ def _load_selected_datasets(
     return datasets
 
 
-def _build_claims_ledger_v5(
+def _build_claims_ledger_v6(
     df_audit_all: pd.DataFrame,
     stateful_all: Dict[str, Any],
-    bootstrap_v5: Dict[str, Any],
+    bootstrap_v6: Dict[str, Any],
+    time_purged_v6: Dict[str, Any],
+    rule_ablation_v6: Dict[str, Any],
+    session7_ttd_v6: Dict[str, Any],
     retrieval_diag: Dict[str, Any],
     hardware_report: Dict[str, Any],
     time_split_diag: Dict[str, Any],
     audit_val_synth: Dict[str, Any],
     sys_e_sensitivity: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """Auto-generate claims_ledger_v5.json mapping every headline metric to its exact file & key."""
+    """Auto-generate claims_ledger_v6.json mapping every headline metric (incl. Stateful-Only RF & Combined RF) to exact source."""
     claims: Dict[str, Any] = {
-        "schema_version": "v5_ieee",
+        "schema_version": "v6_ieee",
+        "clustering_feature_set": "stateless_standardized_features",
         "systems_evaluated": list(dict.fromkeys(df_audit_all["System"].tolist())) if len(df_audit_all) else [],
         "claims": {},
     }
@@ -173,8 +178,9 @@ def _build_claims_ledger_v5(
             if len(m) > 0:
                 row = m.iloc[0]
                 s_claims[stage_key] = {
-                    "source_file": "results/table_cross_dataset_audit_v5.csv",
+                    "source_file": "results/table_cross_dataset_audit_v6.csv",
                     "filter": {"System": sys_name, "Stage_prefix": prefix},
+                    "clustering_feature_set": "stateless_standardized_features",
                     "n_train": int(row["n_train"]),
                     "n_test": int(row["n_test"]),
                     "pi_test": float(row["pi_test"]),
@@ -189,58 +195,110 @@ def _build_claims_ledger_v5(
         sf = stateful_all.get(sys_name, {})
         if sf:
             blk4 = sf.get("stage4_eps_0_01", {})
+            prule_name = blk4.get("primary_rule_name", "NA")
+            prule = blk4.get("primary_rule_baseline", {})
             s_claims["stateful_stage4_recovery"] = {
-                "source_file": "results/stateful_cross_dataset_v5.json",
+                "source_file": "results/stateful_cross_dataset_v6.json",
                 "key_path": f"{sys_name}.stage4_eps_0_01",
+                "clustering_feature_set": "stateless_standardized_features",
                 "stateful_available": bool(sf.get("stateful_available", False)),
                 "provenance_category": sf.get("stateful_provenance", {}).get("category"),
+                "stateful_space_nn_proximity_stage4": sf.get("stateful_space_nn_proximity_stage4"),
                 "stateless_pr_auc": blk4.get("stateless_only", {}).get("pr_auc"),
                 "stateless_norm_lift": blk4.get("stateless_only", {}).get("normalized_lift"),
                 "stateless_mcc": blk4.get("stateless_only", {}).get("mcc"),
-                "stateful_pr_auc": blk4.get("stateful_only", {}).get("pr_auc"),
-                "stateful_norm_lift": blk4.get("stateful_only", {}).get("normalized_lift"),
+                "stateful_only_pr_auc": blk4.get("stateful_only", {}).get("pr_auc"),
+                "stateful_only_norm_lift": blk4.get("stateful_only", {}).get("normalized_lift"),
+                "stateful_only_mcc": blk4.get("stateful_only", {}).get("mcc"),
                 "combined_pr_auc": blk4.get("stateless_plus_stateful", {}).get("pr_auc"),
                 "combined_norm_lift": blk4.get("stateless_plus_stateful", {}).get("normalized_lift"),
                 "combined_mcc": blk4.get("stateless_plus_stateful", {}).get("mcc"),
-                "real_arpwatch_pr_auc": blk4.get("real_arpwatch_baseline", {}).get("pr_auc"),
-                "real_arpwatch_norm_lift": blk4.get("real_arpwatch_baseline", {}).get("normalized_lift"),
-                "real_arpwatch_mcc": blk4.get("real_arpwatch_baseline", {}).get("mcc"),
+                "primary_rule_name": prule_name,
+                "primary_rule_pr_auc": prule.get("pr_auc"),
+                "primary_rule_norm_lift": prule.get("normalized_lift"),
+                "primary_rule_mcc": prule.get("mcc"),
             }
+
             if "cross_session_evaluation" in sf:
-                blind = sf["cross_session_evaluation"].get("blind_cross_tool_tests", {})
-                for bk in ("blind_S4_dsniff_rotated_mac", "blind_S5_ettercap_benign_churn", "blind_S6_scapy_low_slow_benign_churn"):
-                    if bk in blind:
-                        bobj = blind[bk]
-                        s_claims[bk] = {
-                            "source_file": "results/stateful_cross_dataset_v5.json",
-                            "key_path": f"{sys_name}.cross_session_evaluation.blind_cross_tool_tests.{bk}",
+                ce = sf["cross_session_evaluation"]
+                split_a = ce.get("Split_A", {})
+                if "blind_S4_dsniff_rotated_mac" in split_a:
+                    b4 = split_a["blind_S4_dsniff_rotated_mac"]
+                    s_claims["Split_A_blind_S4"] = {
+                        "source_file": "results/stateful_cross_dataset_v6.json",
+                        "key_path": f"{sys_name}.cross_session_evaluation.Split_A.blind_S4_dsniff_rotated_mac",
+                        "pi_test": b4.get("pi_test"),
+                        "stateless_pr_auc": b4["stateless_only"].get("pr_auc"),
+                        "stateful_only_pr_auc": b4["stateful_only"].get("pr_auc"),
+                        "stateful_only_mcc": b4["stateful_only"].get("mcc"),
+                        "combined_pr_auc": b4["combined_rf"].get("pr_auc"),
+                        "combined_mcc": b4["combined_rf"].get("mcc"),
+                        "arpwatch_binding_only_pr_auc": b4["arpwatch_variants"]["Arpwatch_BindingOnly"].get("pr_auc"),
+                        "arpwatch_full_pr_auc": b4["arpwatch_variants"]["Arpwatch_Full"].get("pr_auc"),
+                    }
+                split_b = ce.get("Split_B", {})
+                for bk in (
+                    "blind_S5_ettercap_benign_churn",
+                    "blind_S6_Paced3s_Scapy_benign_churn",
+                    "blind_S7_slow_arpreq_binding_churn",
+                ):
+                    if bk in split_b:
+                        bobj = split_b[bk]
+                        s_claims[f"Split_B_{bk}"] = {
+                            "source_file": "results/stateful_cross_dataset_v6.json",
+                            "key_path": f"{sys_name}.cross_session_evaluation.Split_B.{bk}",
                             "pi_test": bobj.get("pi_test"),
-                            "stateless_pr_auc": bobj.get("stateless_only", {}).get("pr_auc"),
-                            "stateless_mcc": bobj.get("stateless_only", {}).get("mcc"),
-                            "stateful_pr_auc": bobj.get("stateful_only", {}).get("pr_auc"),
-                            "combined_pr_auc": bobj.get("combined_rf", {}).get("pr_auc"),
-                            "combined_norm_lift": bobj.get("combined_rf", {}).get("normalized_lift"),
-                            "combined_mcc": bobj.get("combined_rf", {}).get("mcc"),
-                            "combined_garp_churn_fpr": bobj.get("combined_rf", {}).get("benign_garp_churn_fpr"),
-                            "real_arpwatch_pr_auc": bobj.get("real_arpwatch", {}).get("pr_auc"),
-                            "real_arpwatch_mcc": bobj.get("real_arpwatch", {}).get("mcc"),
-                            "real_arpwatch_garp_churn_fpr": bobj.get("real_arpwatch", {}).get("benign_garp_churn_fpr"),
+                            "stateless_pr_auc": bobj["stateless_only"].get("pr_auc"),
+                            "stateless_mcc": bobj["stateless_only"].get("mcc"),
+                            "stateful_only_pr_auc": bobj["stateful_only"].get("pr_auc"),
+                            "stateful_only_norm_lift": bobj["stateful_only"].get("normalized_lift"),
+                            "stateful_only_mcc": bobj["stateful_only"].get("mcc"),
+                            "stateful_only_churn_fp_pkts": bobj["stateful_only"].get("benign_churn_fp_packets"),
+                            "stateful_only_churn_fp_wins": bobj["stateful_only"].get("benign_churn_fp_windows"),
+                            "combined_pr_auc": bobj["combined_rf"].get("pr_auc"),
+                            "combined_norm_lift": bobj["combined_rf"].get("normalized_lift"),
+                            "combined_mcc": bobj["combined_rf"].get("mcc"),
+                            "combined_churn_fp_pkts": bobj["combined_rf"].get("benign_churn_fp_packets"),
+                            "combined_churn_fp_wins": bobj["combined_rf"].get("benign_churn_fp_windows"),
+                            "arpwatch_binding_only_pr_auc": bobj["arpwatch_variants"]["Arpwatch_BindingOnly"].get("pr_auc"),
+                            "arpwatch_binding_only_mcc": bobj["arpwatch_variants"]["Arpwatch_BindingOnly"].get("mcc"),
+                            "arpwatch_binding_only_churn_fp_pkts": bobj["arpwatch_variants"]["Arpwatch_BindingOnly"].get("benign_churn_fp_packets"),
+                            "arpwatch_full_pr_auc": bobj["arpwatch_variants"]["Arpwatch_Full"].get("pr_auc"),
+                            "arpwatch_full_mcc": bobj["arpwatch_variants"]["Arpwatch_Full"].get("mcc"),
+                            "arpwatch_full_churn_fp_pkts": bobj["arpwatch_variants"]["Arpwatch_Full"].get("benign_churn_fp_packets"),
                         }
 
-        b5 = bootstrap_v5.get(sys_name, {})
-        if b5:
-            pr_comp = b5.get("pr_auc_comparisons", {})
-            mcc_comp = b5.get("mcc_comparisons", {})
-            f1_comp = b5.get("val_tuned_f1_comparisons", {})
-            s_claims["bootstrap_v5_headline"] = {
-                "source_file": "results/bootstrap_v5.json",
+        if sys_name in time_purged_v6:
+            tp = time_purged_v6[sys_name]
+            ch = tp.get("chronological_70_30_embargo", {})
+            s_claims["time_purged_embargo_60s"] = {
+                "source_file": "results/time_purged_prequential_v6.json",
+                "key_path": f"{sys_name}.chronological_70_30_embargo",
+                "embargo_sec": tp.get("embargo_sec"),
+                "n_purged_embargo": ch.get("n_purged_embargo"),
+                "stateless_pr_auc": ch.get("stateless_only", {}).get("pr_auc"),
+                "stateful_only_pr_auc": ch.get("stateful_only", {}).get("pr_auc"),
+                "combined_pr_auc": ch.get("combined_rf", {}).get("pr_auc"),
+                "primary_rule_name": ch.get("primary_rule_name"),
+                "stateful_space_nn_proximity": ch.get("stateful_space_nn_proximity"),
+                "prequential_3fold_summary": tp.get("expanding_window_3fold_prequential", {}).get("summary"),
+            }
+
+        b6 = bootstrap_v6.get(sys_name, {})
+        if b6:
+            pr_comp = b6.get("pr_auc_comparisons", {})
+            mcc_comp = b6.get("mcc_comparisons", {})
+            s_claims["bootstrap_v6_headline"] = {
+                "source_file": "results/bootstrap_v6.json",
                 "key_path": f"{sys_name}",
-                "best_model_label": b5.get("best_model_label"),
-                "n_bootstrap": b5.get("n_bootstrap"),
+                "clustering_feature_set": b6.get("clustering_feature_set"),
+                "best_model_label": b6.get("best_model_label"),
+                "n_bootstrap": b6.get("n_bootstrap"),
+                "holm_family_size": b6.get("holm_family_size"),
                 "combined_vs_stateless_pr_auc": pr_comp.get("Combined RF__vs__Stateless-Only RF"),
-                "combined_vs_arpwatch_pr_auc": pr_comp.get("Combined RF__vs__Real Arpwatch"),
+                "stateful_vs_stateless_pr_auc": pr_comp.get("Stateful-Only RF__vs__Stateless-Only RF"),
+                "combined_vs_stateful_pr_auc": pr_comp.get("Combined RF__vs__Stateful-Only RF"),
                 "combined_vs_stateless_mcc": mcc_comp.get("Combined RF__vs__Stateless-Only RF"),
-                "combined_vs_arpwatch_val_f1": f1_comp.get("Combined RF__vs__Real Arpwatch"),
             }
 
         rd = retrieval_diag.get(sys_name, {})
@@ -267,6 +325,26 @@ def _build_claims_ledger_v5(
 
         claims["claims"][sys_name] = s_claims
 
+    if session7_ttd_v6:
+        per_reg = session7_ttd_v6.get("per_attack_regime_and_ttd", {})
+        claims["claims"]["Session_7_regimes_and_TTD"] = {
+            "source_file": "results/session7_regime_ttd_v6.json",
+            "regimes_evaluated": list(per_reg.keys()),
+            "ttd_summary_sec": {
+                reg: {
+                    m: per_reg[reg]["models"][m]["time_to_detect"]["ttd_sec"]
+                    for m in per_reg[reg]["models"]
+                }
+                for reg in per_reg
+            },
+        }
+
+    if rule_ablation_v6:
+        claims["claims"]["rule_ablation_v6"] = {
+            "source_file": "results/rule_ablation_v6.json",
+            "systems_covered": list(rule_ablation_v6.keys()),
+        }
+
     if time_split_diag:
         claims["claims"]["System_B_time_split_reconciliation"] = {
             "source_file": "results/time_split_diagnostics.json",
@@ -288,11 +366,13 @@ def _build_claims_ledger_v5(
         }
 
     if sys_e_sensitivity:
-        claims["claims"]["System_E_sensitivity_v5"] = {
-            "source_file": "results/system_e_sensitivity_v5.json",
+        claims["claims"]["System_E_sensitivity_v6"] = {
+            "source_file": "results/system_e_sensitivity_v6.json",
             "n_window_configs": len(sys_e_sensitivity.get("window_buffer_sweep", [])),
             "n_feature_ablation_rows": len(sys_e_sensitivity.get("per_feature_ablation", [])),
-            "has_packet_vs_window_comparison": bool(sys_e_sensitivity.get("packet_vs_window_labels_S5_S6")),
+            "has_packet_vs_window_and_non_circular_ablation": bool(
+                sys_e_sensitivity.get("packet_vs_window_labels_S5_S6_S7")
+            ),
         }
 
     return claims
@@ -312,7 +392,7 @@ def run_pipeline(
     mode_tag = "synthetic" if synthetic_test else ("fast" if fast_mode else "full_deep")
 
     print(
-        f"[MODE] v5 IEEE pipeline | mode={mode_tag} | synthetic={synthetic_test} | fast={fast_mode} | systems={','.join(selected)}",
+        f"[MODE] v6 IEEE pipeline | mode={mode_tag} | synthetic={synthetic_test} | fast={fast_mode} | systems={','.join(selected)}",
         flush=True,
     )
 
@@ -322,7 +402,7 @@ def run_pipeline(
 
     if synthetic_test:
         index_sizes = (1000, 5000, 10000, 25000)
-        n_bootstrap_v5 = 2000 if fast_mode else 5000
+        n_bootstrap_v6 = 2000 if fast_mode else 5000
         e2e_single_trials = 15
         e2e_batch_size = 200
         synth_audit_flows = 4000
@@ -333,7 +413,7 @@ def run_pipeline(
         ablation_shap_n = 100
     elif fast_mode:
         index_sizes = (1000, 5000, 10000, 25000, 50000)
-        n_bootstrap_v5 = 2000
+        n_bootstrap_v6 = 2000
         e2e_single_trials = 25
         e2e_batch_size = 300
         synth_audit_flows = 5000
@@ -344,7 +424,7 @@ def run_pipeline(
         ablation_shap_n = 100
     else:
         index_sizes = (1000, 5000, 10000, 25000, 50000, 75000, 100000)
-        n_bootstrap_v5 = 5000
+        n_bootstrap_v6 = 5000
         e2e_single_trials = 40
         e2e_batch_size = 500
         synth_audit_flows = 10_000
@@ -365,11 +445,14 @@ def run_pipeline(
     shap_tables = {}
     triage_cards = []
     rf_hyperparams_log = {}
-    raw_columns_inventory_v5 = {}
+    raw_columns_inventory_v6 = {}
     retrieval_diagnostics = {}
     multiseed_summary = {}
-    stateful_cross_v5 = {}
-    bootstrap_v5_summary = {}
+    stateful_cross_v6 = {}
+    time_purged_prequential_v6 = {}
+    rule_ablation_v6 = {}
+    session7_regime_ttd_v6 = {}
+    bootstrap_v6_summary = {}
     e2e_latency_summary = {}
     time_split_diagnostics = {}
     system_a_ablation_df = None
@@ -380,7 +463,6 @@ def run_pipeline(
     latency_source = None
 
     eps_grid = (0.001, 0.005, 0.01, 0.02, 0.05, 0.1)
-    seeds_5 = seeds_eval
 
     for X_df, y, meta in datasets:
         t_sys0 = time.perf_counter()
@@ -388,12 +470,12 @@ def run_pipeline(
         is_core_ab = sys_name in ("System A", "System B")
         print(f"\n{'='*68}\nProcessing {sys_name}: {meta['dataset']} ({len(X_df)} rows)\n{'='*68}", flush=True)
 
-        raw_columns_inventory_v5[sys_name] = {
+        raw_columns_inventory_v6[sys_name] = {
             **meta["raw_columns_inventory"],
             "stateful_provenance": meta.get("stateful_provenance", {}),
         }
 
-        # Precompute CAUSAL streaming stateful features ONCE on full time-ordered stream BEFORE splitting!
+        # Precompute CAUSAL streaming stateful features ONCE on full time-ordered stream BEFORE splitting
         if "precomputed_stateful_df" in meta and "precomputed_stateful_info" in meta:
             precomputed_sf = (meta["precomputed_stateful_df"], meta["precomputed_stateful_info"])
         else:
@@ -445,9 +527,9 @@ def run_pipeline(
 
         # Stratified epsilon sweep (Systems A, B, and E) or single eps=0.01 cluster computation
         if sys_name in ("System A", "System B", "System E"):
-            print(f"  [2/7] Running {len(seeds_5)}-seed stratified FAISS epsilon sweep {eps_grid}...", flush=True)
+            print(f"  [2/7] Running {len(seeds_eval)}-seed stratified FAISS epsilon sweep {eps_grid}...", flush=True)
             df_sweep, groups_by_eps = run_epsilon_sweep(
-                X_df, y, sys_name, best_rf_template=best_rf, eps_values=eps_grid, seeds=seeds_5
+                X_df, y, sys_name, best_rf_template=best_rf, eps_values=eps_grid, seeds=seeds_eval
             )
             epsilon_sweep_frames.append(df_sweep)
             eps_001_groups = groups_by_eps[0.01]
@@ -456,19 +538,12 @@ def run_pipeline(
             df_clean_tmp, num_c, cat_c = clean_and_coerce_features(X_df)
             eps_001_groups = compute_epsilon_near_duplicate_groups(df_clean_tmp, num_c, cat_c, eps=0.01)
 
-        # Stage 4: Stratified True-Distance eps=0.01 split (with fixed_n_train cap matched to Stage 3/4)
+        # Stage 4: Stratified True-Distance eps=0.01 split (clustering on stateless standardized features)
         fixed_n_tr_cap = min(int(round(len(y) * 0.70)), int(len(data.train_idx)))
         data_stage4 = group_aware_split_and_transform(
-            X_df,
-            y,
-            test_size=0.30,
-            n_pca=16,
-            random_state=42,
-            dedup_mode="epsilon",
-            eps=0.01,
-            precomputed_groups=eps_001_groups,
-            stratified=True,
-            max_train_rows=fixed_n_tr_cap,
+            X_df, y, test_size=0.30, n_pca=16, random_state=42,
+            dedup_mode="epsilon", eps=0.01, precomputed_groups=eps_001_groups,
+            stratified=True, max_train_rows=fixed_n_tr_cap,
         )
 
         # Retrieval diagnostics
@@ -484,6 +559,7 @@ def run_pipeline(
             data_stage4.y_train, data_stage4.y_test, k=3,
         )
         retrieval_diagnostics[sys_name] = {
+            "clustering_feature_set": "stateless_standardized_features",
             "stage3_exact_fingerprint_split": diag_s3,
             "stage4_true_distance_eps_0_01_split": diag_s4,
         }
@@ -493,12 +569,8 @@ def run_pipeline(
         )
 
         shap_df, _, _ = compute_shap_for_rf(
-            best_rf,
-            data.X_test_raw,
-            data.feature_names,
-            max_shap_samples=shap_table_n,
-            random_state=42,
-            y_test=data.y_test,
+            best_rf, data.X_test_raw, data.feature_names,
+            max_shap_samples=shap_table_n, random_state=42, y_test=data.y_test,
         )
         shap_tables[sys_name] = shap_df
 
@@ -506,8 +578,8 @@ def run_pipeline(
             best_rf, data.X_train_raw, data.y_train, data.groups_train, n_splits=5
         )
 
-        # Unified v5 5-stage progressive audit (fixed n_train, stratified group splits, Stage 3b size-matched)
-        print("  [4/7] Running v5 fixed-n_train stratified 5-stage progressive leakage audit...", flush=True)
+        # Unified v6 fixed-n_train stratified 5-stage progressive audit
+        print("  [4/7] Running v6 fixed-n_train stratified 5-stage progressive leakage audit...", flush=True)
         df_audit_sys, df_iso = run_progressive_leakage_audit_v5(
             X_df, y, meta, data_stage3=data, data_stage4=data_stage4,
             best_rf_template=best_rf, random_state=42, run_isolated=is_core_ab,
@@ -516,22 +588,18 @@ def run_pipeline(
         if len(df_iso) > 0:
             isolated_controls_frames.append(df_iso)
 
-        # Iterative top-TreeSHAP ablation on System A (Edge-IIoTset) AND System C (CICIoT2023)
+        # Iterative top-TreeSHAP ablation on System A & System C
         if sys_name == "System A":
             print(f"  [4b/7] Running System A iterative top-TreeSHAP ablation curve (steps={ablation_steps})...", flush=True)
             system_a_ablation_df = run_iterative_shap_ablation(
                 data_stage4, "System A", best_rf_template=best_rf,
-                max_steps=ablation_steps,
-                max_shap_samples=ablation_shap_n,
-                random_state=42,
+                max_steps=ablation_steps, max_shap_samples=ablation_shap_n, random_state=42,
             )
         elif sys_name == "System C":
             print(f"  [4b/7] Running System C (CICIoT2023) iterative top-TreeSHAP ablation curve (steps={ablation_steps})...", flush=True)
             system_c_ablation_df = run_iterative_shap_ablation(
                 data_stage4, "System C", best_rf_template=best_rf,
-                max_steps=ablation_steps,
-                max_shap_samples=ablation_shap_n,
-                random_state=42,
+                max_steps=ablation_steps, max_shap_samples=ablation_shap_n, random_state=42,
             )
 
         # Table 4 baselines & ablation
@@ -542,7 +610,7 @@ def run_pipeline(
 
         if is_core_ab:
             ms_res = run_multiseed_and_temporal_splits(
-                X_df, y, meta, best_rf_template=best_rf, seeds=seeds_5
+                X_df, y, meta, best_rf_template=best_rf, seeds=seeds_eval
             )
             ms_res["decision_stump_rule"] = stump_info
             multiseed_summary[sys_name] = ms_res
@@ -553,36 +621,63 @@ def run_pipeline(
                 X_df, y, meta, data_stage4=data_stage4, best_rf_template=best_rf, random_state=42
             )
 
-        # Causal Streaming Stateful Experiment + Real Learned Binding-Table Arpwatch
-        print("  [5/7] Running v5 causal stateful experiment + Real Learned Arpwatch...", flush=True)
+        # Causal Streaming Stateful Experiment + 3-Variant Ablated Arpwatch / Host_Fanout_Rule / NA_No_MAC
+        print("  [5/7] Running v6 causal stateful experiment + ablated rule baselines...", flush=True)
         sf_res = run_stateful_layer2_experiment(
-            X_df,
-            y,
-            meta,
-            data_stage4=data_stage4,
-            rf_template=best_rf,
-            val_eval_fn=fit_and_eval_with_val_threshold,
-            val_split_fn=_internal_val_split,
-            random_state=42,
-            precomputed_sf_full=precomputed_sf,
+            X_df, y, meta, data_stage4=data_stage4, rf_template=best_rf,
+            val_eval_fn=fit_and_eval_with_val_threshold, val_split_fn=_internal_val_split,
+            random_state=42, precomputed_sf_full=precomputed_sf,
         )
+        rule_ablation_v6[sys_name] = {
+            "stage4_eps_0_01": sf_res["stage4_eps_0_01"]["rule_ablation_variants"],
+            "stage5_shortcut_ablated": sf_res["stage5_shortcut_ablated"]["rule_ablation_variants"],
+        }
 
-        # System E: Blind Cross-Tool Tests (S5 Ettercap, S6 Low-Slow, S4 dsniff) + 6x6 Matrix + Sensitivity/Ablation
+        # Task 2 (v6): Time-Purged Chronological & 3-Fold Expanding-Window Prequential Embargo Evaluation on Systems B and D!
+        if sys_name in ("System B", "System D") and sf_res.get("stateful_available"):
+            print(f"  [5a/7] Running v6 time-purged chronological & 3-fold prequential embargo (>=60s) on {sys_name}...", flush=True)
+            tp_res = run_time_purged_prequential_evaluation(
+                X_df=X_df, y=y, meta=meta,
+                sf_full_df=precomputed_sf[0], sf_info=precomputed_sf[1],
+                rf_template=best_rf, embargo_sec=60.0,
+                n_bootstrap=n_bootstrap_v6, random_state=42,
+            )
+            tp_res["stage4_stateful_space_nn_proximity_comparison"] = sf_res.get("stateful_space_nn_proximity_stage4")
+            time_purged_prequential_v6[sys_name] = tp_res
+            if tp_res.get("chronological_70_30_embargo", {}).get("rule_ablation_variants"):
+                rule_ablation_v6[sys_name]["time_purged_chronological_70_30_embargo"] = tp_res["chronological_70_30_embargo"]["rule_ablation_variants"]
+
+        # System E: Separated Split_A & Split_B Blind Tests (S4, S5, S6 Paced3s_Scapy, S7 Slow15s/45s/ARP-Req + TTD) + 7x7 Matrix + Sensitivity
         if sys_name == "System E" and meta.get("session_ids") is not None:
-            print("  [5b/7] Running System E blind cross-tool tests (S4/S5/S6 + B=5000 block bootstrap) & 6x6 matrix...", flush=True)
-            cross_sess = run_lab_cross_session_evaluation_v5(
-                X_df, y, meta, rf_template=best_rf, n_bootstrap=n_bootstrap_v5, random_state=42
+            print("  [5b/7] Running System E Split_A/Split_B blind tests (60s block bootstrap), S7 regime TTD, & 7x7 matrix...", flush=True)
+            cross_sess, s7_ttd = run_lab_cross_session_evaluation_v6(
+                X_df, y, meta, rf_template=best_rf, n_bootstrap=n_bootstrap_v6, random_state=42
             )
             sf_res["cross_session_evaluation"] = cross_sess
+            if s7_ttd:
+                session7_regime_ttd_v6 = s7_ttd
 
-            # Append Blind Cross-Tool Stateless rows into table_cross_dataset_audit_v5.csv
-            blind_tests = cross_sess.get("blind_cross_tool_tests", {})
+            # Record System E blind rule ablations into rule_ablation_v6.json
+            rule_ablation_v6[sys_name]["Split_A"] = {
+                k: v.get("arpwatch_variants")
+                for k, v in cross_sess.get("Split_A", {}).items()
+                if isinstance(v, dict) and "arpwatch_variants" in v
+            }
+            rule_ablation_v6[sys_name]["Split_B"] = {
+                k: v.get("arpwatch_variants")
+                for k, v in cross_sess.get("Split_B", {}).items()
+                if isinstance(v, dict) and "arpwatch_variants" in v
+            }
+
+            # Append Split_B Blind Stateless rows into table_cross_dataset_audit_v6.csv
+            split_b = cross_sess.get("Split_B", {})
             for bkey, stage_title in [
-                ("blind_S5_ettercap_benign_churn", "Cross-Tool Blind Test: S1-S3 -> Val S4 -> Test S5 (Ettercap)"),
-                ("blind_S6_scapy_low_slow_benign_churn", "Cross-Tool Blind Test: S1-S3 -> Val S4 -> Test S6 (Low-Slow)"),
+                ("blind_S5_ettercap_benign_churn", "Split_B Blind Test: S1-S3 -> Val S4 -> Test S5 (Ettercap)"),
+                ("blind_S6_Paced3s_Scapy_benign_churn", "Split_B Blind Test: S1-S3 -> Val S4 -> Test S6 (Paced3s_Scapy)"),
+                ("blind_S7_slow_arpreq_binding_churn", "Split_B Blind Test: S1-S3 -> Val S4 -> Test S7 (Slow15s/45s + ARP-Req)"),
             ]:
-                if bkey in blind_tests:
-                    bobj = blind_tests[bkey]
+                if bkey in split_b:
+                    bobj = split_b[bkey]
                     sl_b = bobj["stateless_only"]
                     cross_audit_frames.append(
                         pd.DataFrame(
@@ -590,6 +685,7 @@ def run_pipeline(
                                 {
                                     "System": "System E",
                                     "Stage": stage_title,
+                                    "clustering_feature_set": "cross_session_split",
                                     "n_train": bobj["n_train"],
                                     "n_test": bobj["n_test"],
                                     "pi_train": bobj["pi_train"],
@@ -617,12 +713,12 @@ def run_pipeline(
                     )
 
             if not synthetic_test and lab_dir.exists():
-                print("  [5c/7] Running System E window/buffer sweep, 9-feature ablation, & packet-vs-window comparison...", flush=True)
-                sys_e_window_df, sys_e_feat_df, sys_e_sensitivity_json = run_system_e_sensitivity_and_ablations(
+                print("  [5c/7] Running System E window/buffer sweep (S5-S7), 9-feature ablation, & packet-vs-window (+ non-circular MAC drop)...", flush=True)
+                sys_e_window_df, sys_e_feat_df, sys_e_sensitivity_json = run_system_e_sensitivity_and_ablations_v6(
                     lab_dir=lab_dir, rf_template=best_rf, random_state=42
                 )
 
-        stateful_cross_v5[sys_name] = sf_res
+        stateful_cross_v6[sys_name] = sf_res
 
         # Selective prediction on Stage 4 split
         print("  [6/7] Evaluating Stage 4 selective prediction...", flush=True)
@@ -643,31 +739,19 @@ def run_pipeline(
             )
         )
 
-        # v5 Stage 4 Stratified Cluster Bootstrap (PR-AUC + MCC + Val-F1, Causal Stateful + Real Arpwatch)
-        print(f"  [7/7] Running v5 {len(seeds_5)}-seed Stage 4 cluster bootstrap (B={n_bootstrap_v5}, PR-AUC + MCC + Val-F1)...", flush=True)
-        bootstrap_v5_summary[sys_name] = run_stage4_5seed_cluster_bootstrap_v5(
-            X_df,
-            y,
-            meta=meta,
-            eps_groups=eps_001_groups,
-            best_rf_template=best_rf,
-            seeds=seeds_5,
-            n_bootstrap=n_bootstrap_v5,
-            precomputed_sf_full=precomputed_sf,
+        # v6 Stage 4 Stratified Cluster Bootstrap (explicit Holm family + honest rule baselines + Stateful-Only RF)
+        print(f"  [7/7] Running v6 {len(seeds_eval)}-seed Stage 4 cluster bootstrap (B={n_bootstrap_v6}, PR-AUC + MCC + Val-F1)...", flush=True)
+        bootstrap_v6_summary[sys_name] = run_stage4_5seed_cluster_bootstrap_v5(
+            X_df, y, meta=meta, eps_groups=eps_001_groups, best_rf_template=best_rf,
+            seeds=seeds_eval, n_bootstrap=n_bootstrap_v6, precomputed_sf_full=precomputed_sf,
             fast_mode=fast_mode,
         )
 
         # End-to-end latency breakdown + Stage 4 SOC Triage Card
         e2e_latency_summary[sys_name] = measure_end_to_end_latency(
-            scaler=data.scaler,
-            pca=data.pca,
-            X_train_pca=data.X_train_pca,
-            rf_model=best_rf,
-            X_test_raw=data.X_test_raw,
-            k=3,
-            n_single_trials=e2e_single_trials,
-            batch_size=e2e_batch_size,
-            random_state=42,
+            scaler=data.scaler, pca=data.pca, X_train_pca=data.X_train_pca,
+            rf_model=best_rf, X_test_raw=data.X_test_raw, k=3,
+            n_single_trials=e2e_single_trials, batch_size=e2e_batch_size, random_state=42,
         )
 
         _, nn_s4, _, _ = evaluate_retrieval(
@@ -675,29 +759,17 @@ def run_pipeline(
             data_stage4.X_test_pca, data_stage4.y_test, k_list=(1, 3),
         )
         rf_s4, _, shap_pos_s4, shap_idx_s4 = train_and_explain_rf(
-            data_stage4.X_train_raw,
-            data_stage4.y_train,
-            data_stage4.X_test_raw,
-            data_stage4.feature_names,
-            data_stage4.groups_train,
-            max_shap_samples=shap_triage_n,
-            random_state=42,
-            rf_template=best_rf,
-            y_test=data_stage4.y_test,
+            data_stage4.X_train_raw, data_stage4.y_train, data_stage4.X_test_raw,
+            data_stage4.feature_names, data_stage4.groups_train,
+            max_shap_samples=shap_triage_n, random_state=42, rf_template=best_rf, y_test=data_stage4.y_test,
         )
         triage_cards.append(
             generate_triage_card(
-                sys_name,
-                rf_s4,
-                nn_s4,
-                data_stage4.X_test_raw,
-                data_stage4.X_test_pca,
-                data_stage4.y_test,
-                data_stage4.y_train,
-                shap_pos_s4,
-                shap_idx_s4,
-                data_stage4.feature_names,
-                split_description="Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01)",
+                sys_name, rf_s4, nn_s4,
+                data_stage4.X_test_raw, data_stage4.X_test_pca,
+                data_stage4.y_test, data_stage4.y_train,
+                shap_pos_s4, shap_idx_s4, data_stage4.feature_names,
+                split_description="Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01 on stateless standardized features)",
             )
         )
 
@@ -752,9 +824,10 @@ def run_pipeline(
 
         meta["raw_unstripped_df"] = None
         meta["precomputed_stateful_df"] = None
+        meta["session_trimmed_streams"] = None
         print(f"  [DONE {sys_name}] Elapsed: {time.perf_counter() - t_sys0:.1f}s", flush=True)
 
-    # Planted-shortcut controlled synthetic validation (run when A/B selected)
+    # Planted-shortcut controlled synthetic validation
     audit_val_synth: Dict[str, Any] = {}
     if "A" in selected_set or "B" in selected_set:
         print(f"\n[Synthetic Audit] Running planted-shortcut validation ({synth_audit_flows} flows)...", flush=True)
@@ -772,12 +845,10 @@ def run_pipeline(
     pd.concat(table4_frames, ignore_index=True).to_csv(out_dir / "table4_baselines_ablation.csv", index=False)
 
     df_cross_audit = pd.concat(cross_audit_frames, ignore_index=True)
-    df_cross_audit.to_csv(out_dir / "table_cross_dataset_audit_v5.csv", index=False)
+    df_cross_audit.to_csv(out_dir / "table_cross_dataset_audit_v6.csv", index=False)
 
     if isolated_controls_frames:
-        pd.concat(isolated_controls_frames, ignore_index=True).to_csv(
-            out_dir / "isolated_controls.csv", index=False
-        )
+        pd.concat(isolated_controls_frames, ignore_index=True).to_csv(out_dir / "isolated_controls.csv", index=False)
     if system_a_ablation_df is not None:
         system_a_ablation_df.to_csv(out_dir / "system_a_ablation_curve.csv", index=False)
     if system_c_ablation_df is not None:
@@ -799,38 +870,44 @@ def run_pipeline(
     shap_frames = [df_s.head(10).assign(System=s_name) for s_name, df_s in shap_tables.items()]
     pd.concat(shap_frames, ignore_index=True).to_csv(out_dir / "table5_shap_top10.csv", index=False)
 
-    plot_cross_dataset_audit(df_cross_audit, stateful_cross_v5, out_dir / "fig_cross_dataset_audit.png")
+    plot_cross_dataset_audit(df_cross_audit, stateful_cross_v6, out_dir / "fig_cross_dataset_audit.png")
 
     hardware_report = collect_system_hardware()
     hardware_report["run_mode"] = mode_tag
     hardware_report["end_to_end_latency_ms"] = e2e_latency_summary
     hardware_report["total_pipeline_runtime_sec"] = round(time.perf_counter() - t_pipeline0, 2)
 
-    claims_ledger_v5 = _build_claims_ledger_v5(
+    claims_ledger_v6 = _build_claims_ledger_v6(
         df_audit_all=df_cross_audit,
-        stateful_all=stateful_cross_v5,
-        bootstrap_v5=bootstrap_v5_summary,
+        stateful_all=stateful_cross_v6,
+        bootstrap_v6=bootstrap_v6_summary,
+        time_purged_v6=time_purged_prequential_v6,
+        rule_ablation_v6=rule_ablation_v6,
+        session7_ttd_v6=session7_regime_ttd_v6,
         retrieval_diag=retrieval_diagnostics,
         hardware_report=hardware_report,
         time_split_diag=time_split_diagnostics,
         audit_val_synth=audit_val_synth,
         sys_e_sensitivity=sys_e_sensitivity_json,
     )
-    claims_ledger_v5["run_mode"] = mode_tag
+    claims_ledger_v6["run_mode"] = mode_tag
 
     json_outputs = {
         "rf_hyperparameters.json": rf_hyperparams_log,
-        "raw_columns_inventory_v5.json": raw_columns_inventory_v5,
+        "raw_columns_inventory_v6.json": raw_columns_inventory_v6,
         "retrieval_diagnostics.json": retrieval_diagnostics,
         "multiseed_splits.json": multiseed_summary,
         "time_split_diagnostics.json": time_split_diagnostics,
         "audit_validation_synthetic.json": audit_val_synth,
-        "stateful_cross_dataset_v5.json": stateful_cross_v5,
-        "bootstrap_v5.json": bootstrap_v5_summary,
-        "system_e_sensitivity_v5.json": sys_e_sensitivity_json,
+        "stateful_cross_dataset_v6.json": stateful_cross_v6,
+        "time_purged_prequential_v6.json": time_purged_prequential_v6,
+        "rule_ablation_v6.json": rule_ablation_v6,
+        "session7_regime_ttd_v6.json": session7_regime_ttd_v6,
+        "bootstrap_v6.json": bootstrap_v6_summary,
+        "system_e_sensitivity_v6.json": sys_e_sensitivity_json,
         "system_hardware.json": hardware_report,
         "triage_case_study.json": triage_cards,
-        "claims_ledger_v5.json": claims_ledger_v5,
+        "claims_ledger_v6.json": claims_ledger_v6,
     }
     for fname, payload in json_outputs.items():
         with open(out_dir / fname, "w", encoding="utf-8") as f:
@@ -848,7 +925,7 @@ def run_pipeline(
 
     total_sec = time.perf_counter() - t_pipeline0
     print(
-        f"\n[DONE] v5 pipeline finished in {total_sec:.1f}s ({total_sec/60.0:.2f} min). "
+        f"\n[DONE] v6 pipeline finished in {total_sec:.1f}s ({total_sec/60.0:.2f} min). "
         f"Outputs saved to: {out_dir.resolve()}",
         flush=True,
     )
@@ -856,7 +933,7 @@ def run_pipeline(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Reproduce MITM XAI Incident Triage v5 IEEE experiments across Systems A-E."
+        description="Reproduce MITM XAI Incident Triage v6 IEEE experiments across Systems A-E (7-session lab)."
     )
     parser.add_argument(
         "--synthetic-test",
@@ -866,7 +943,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--fast",
         action="store_true",
-        help="Quick ~15-20 min 5-system reproduction mode (bounded RF depth, HistGradientBoosting, 3-seed sweep/bootstrap B=2000, 15-step SHAP ablation). Default without --fast runs the full deep IEEE archival benchmark.",
+        help="Quick ~15-20 min 5-system reproduction mode (bounded RF depth, 3-seed sweep/bootstrap B=2000, 15-step SHAP ablation).",
     )
     parser.add_argument(
         "--systems",
@@ -878,7 +955,7 @@ if __name__ == "__main__":
         "--lab-dir",
         type=Path,
         default=Path("data/lab_sessions"),
-        help="Directory containing VMware 6-session lab CSVs and truth JSONs for System E.",
+        help="Directory containing VMware 7-session lab CSVs and truth JSONs for System E.",
     )
     parser.add_argument("--out-dir", type=Path, default=Path("results"))
     args = parser.parse_args()

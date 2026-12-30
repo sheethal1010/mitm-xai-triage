@@ -8,7 +8,7 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-*Official reproducible **v5 IEEE** implementation for **"Similarity-Based Incident Triage for Man-in-the-Middle Attacks Using Explainable Machine Learning."***
+*Official reproducible **v6 IEEE** implementation for **"Similarity-Based Incident Triage for Man-in-the-Middle Attacks Using Explainable Machine Learning."***
 
 </div>
 
@@ -37,7 +37,7 @@ flowchart LR
 | **System B** | Smart-Home IoT LAN (UNSW/CIC MitM) | `true_l2_mac_ip` | [CIC MitM ARP Spoofing Attack Dataset](https://www.kaggle.com/datasets/mizanunswcyber/arp-spoofing-based-mitm-attack-dataset) | `mizanunswcyber/arp-spoofing-based-mitm-attack-dataset` |
 | **System C** | IoT Testbed (105 Real IoT Devices) | `identifier_free` | [CICIoT2023 (MITM-ArpSpoofing + DNS_Spoofing vs. Benign)](https://www.kaggle.com/datasets/agungpambudi/ciciot2023) | `madhavmalhotra/unb-cic-iot-dataset` / `agungpambudi/ciciot2023` (25k/25k cap) |
 | **System D** | UNSW Cyber Range IoT Network | `host_ip_fanin_fanout` | [ToN-IoT Network Dataset (MitM vs. Normal)](https://www.kaggle.com/datasets/arnobbhowmik/ton-iot-network-dataset) | `arnobbhowmik/ton-iot-network-dataset` (25k/25k cap) |
-| **System E** | Multi-Session VMware Lab LAN | `true_l2_mac_ip` | 6-Session Capture (`dsniff` S1–S4, `Ettercap` S5, `Scapy` Low-and-Slow S6 + Benign GARP Churn) | [`data/lab_sessions/DATASHEET.md`](data/lab_sessions/DATASHEET.md) |
+| **System E** | Multi-Session VMware Lab LAN | `true_l2_mac_ip` | 7-Session Capture (`dsniff` S1–S4, `Ettercap` S5, `Paced3s_Scapy` S6, `Slow15s/Slow45s + ARP-Req op=1 + Benign Binding-Change Churn` S7) | [`data/lab_sessions/DATASHEET.md`](data/lab_sessions/DATASHEET.md) |
 
 ---
 
@@ -113,18 +113,19 @@ mitm-xai-triage/
 └── results/                        # Verified CSV tables, JSON audits, claims ledger, 300-DPI PNGs
 ```
 
-## Generated v5 Artifacts (`results/`)
+## Generated v6 Artifacts (`results/`)
 
 | File | Description |
 | :--- | :--- |
-| `table_cross_dataset_audit_v5.csv` | Fixed-$N$ stratified 5-stage audit (S1–S5 + S3b size-matched control) with `pr_auc`, `raw_lift`, `normalized_lift`, `mcc`, `f1_val_tuned`, `f1_trivial_all_pos`, `n_exact_groups`, `n_eps_clusters` |
-| `stateful_cross_dataset_v5.json` | Causal streaming stateful recovery + Real Learned Binding-Table Arpwatch + System E blind cross-tool tests (S5 Ettercap, S6 Low-Slow), Benign GARP Churn FPR, & 6×6 matrix |
-| `bootstrap_v5.json` | 5-seed Stage 4 stratified `eps`-cluster bootstrap (`B=5000`) comparing Combined RF, Stateful-Only RF, Stateless-Only RF, Real Arpwatch, & ML baselines on PR-AUC, MCC, & Val-F1 |
-| `system_e_window_sweep.csv`, `system_e_feature_ablation.csv`, `system_e_sensitivity_v5.json` | System E window/buffer sweep (`W=5,10,30,60s` + `(60,5)` leakage check), 9-feature LOO/single-feature ablation, & packet-level vs. window-level ground-truth comparison |
+| `table_cross_dataset_audit_v6.csv` | Fixed-$N$ stratified 5-stage audit (`clustering_feature_set="stateless_standardized_features"`) with `pr_auc`, `raw_lift`, `normalized_lift`, `mcc`, `f1_val_tuned`, `f1_trivial_all_pos`, `n_exact_groups`, `n_eps_clusters` |
+| `time_purged_prequential_v6.json` | Time-purged chronological 70/30 + 3-fold expanding-window prequential embargo (`>=60s`) on Systems B & D + stateful feature-space NN proximity comparison |
+| `rule_ablation_v6.json` | Explicitly ablated rule baselines (`Arpwatch_BindingOnly`, `Arpwatch_BindingPlusGARP`, `Arpwatch_Full` on B/E; `Host_Fanout_Rule` on D; `NA_No_MAC` on A) with packet- & event-level churn FPs |
+| `session7_regime_ttd_v6.json` | Session 7 per-regime metrics (`ARP_Spoofing_Slow15s`, `ARP_Spoofing_Slow45s`, `ARP_Request_Poisoning`) + Time-to-Detect (TTD in seconds from first attack packet) |
+| `stateful_cross_dataset_v6.json` | Causal streaming stateful recovery (`Stateful-Only RF` & `Combined RF` first-class) + separated `Split_A`/`Split_B` blind tests (`block_sec=60s`, explicit Holm family) & 7×7 matrix |
+| `bootstrap_v6.json` | 5-seed Stage 4 stratified `eps`-cluster bootstrap (`B=5000`, explicit `holm_family_size`/`holm_family_members`) on PR-AUC, MCC, & Val-F1 |
+| `system_e_window_sweep.csv`, `system_e_feature_ablation.csv`, `system_e_sensitivity_v6.json` | System E window/buffer sweep (S5–S7), 9-feature ablation, & packet-vs-window (+ non-circular MAC-feature drop) comparison |
 | `system_a_ablation_curve.csv`, `system_c_ablation_curve.csv` | Iterative top-TreeSHAP feature ablation curves for Edge-IIoTset (System A) and CICIoT2023 (System C) |
-| `epsilon_sweep.csv`, `fig_epsilon_sweep.png` | Stratified 5-seed epsilon sweep plotting mean ± SD of Normalized PR-AUC Lift & PR-AUC |
-| `fig_cross_dataset_audit.png` | 300-DPI 2-panel headline figure: Fixed-$N$ Normalized Lift across S1–S5 & Stage 4 Causal Stateful Recovery |
-| `claims_ledger_v5.json` | Provenance ledger verified by `scripts/verify_ledger.py` (zero duplicate/mismatched numbers) |
+| `claims_ledger_v6.json` | Provenance ledger verified by `scripts/verify_ledger.py` (zero duplicate/mismatched numbers) |
 
 ---
 

@@ -1,4 +1,4 @@
-"""v5 Multi-session VMware lab loader (Sessions 1-6), cross-tool blind tests, window/buffer sweep, and feature ablation."""
+"""v6 Multi-session VMware lab loader (Sessions 1-7), Split_A/Split_B blind protocols, S7 regime TTD, 60s bootstrap, & non-circular packet ablation."""
 
 from __future__ import annotations
 
@@ -10,16 +10,30 @@ import numpy as np
 import pandas as pd
 from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import average_precision_score, f1_score, matthews_corrcoef
-from statsmodels.stats.multitest import multipletests
+from sklearn.metrics import f1_score
 
 from .data_loader import build_raw_columns_inventory
 from .preprocess import _fit_transform_on_indices, clean_and_coerce_features
 from .stateful import (
     RealArpwatchBaseline,
+    block_bootstrap_60s_compare,
     compute_causal_stateful_features_stream,
     compute_v5_binary_metrics,
+    evaluate_rule_variants_for_system,
 )
+
+
+def _normalize_attack_type(sess_id: int, raw_type: str) -> str:
+    """Rename Session 6's 3s paced Scapy attack consistently to Paced3s_Scapy."""
+    if sess_id == 6 and raw_type.lower() in ("arp_spoofing_lowslow", "arp_spoofing", "scapy_low_and_slow"):
+        return "Paced3s_Scapy"
+    return raw_type
+
+
+def _normalize_tool_name(sess_id: int, raw_tool: str) -> str:
+    if sess_id == 6:
+        return "Paced3s_Scapy"
+    return raw_tool
 
 
 def _parse_hex_or_float(series: pd.Series) -> pd.Series:
@@ -127,22 +141,15 @@ def _attach_normalized_l2_columns(df_raw: pd.DataFrame) -> pd.DataFrame:
 
 
 def _label_and_filter_session(
+    sess_id: int,
     df_trimmed: pd.DataFrame,
     truth: Dict[str, Any],
+    churn_window_id_offset: int = 0,
     buffer_sec: float = 60.0,
     start_guard_sec: float = 5.0,
     label_mode: str = "window",
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]:
-    """Return (keep_mask, labels, subtypes, benign_churn_mask, n_boundary_dropped) on trimmed session.
-
-    Causal transition buffer:
-      - Drops [start - start_guard_sec, start + start_guard_sec] around attack onset (clock/boundary jitter).
-      - Drops [end - start_guard_sec, end + buffer_sec] after attack end so zero lingering rolling state
-        in backward window (t - W, t] leaks into subsequent benign rows (including Benign_GARP_Churn).
-    Label modes:
-      - "window": y=1 for all clean packets inside active attack window (victim exposure).
-      - "packet": y=1 iff inside active attack window AND (eth.src == attacker_mac or arp.src.hw_mac == attacker_mac).
-    """
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, int, int]:
+    """Return (keep_mask, labels, subtypes, benign_churn_mask, churn_window_ids, n_boundary_dropped, next_wid)."""
     ts = pd.to_numeric(df_trimmed["frame.time_epoch"], errors="coerce").values.astype(np.float64)
     windows = truth.get("windows") or truth.get("attack_windows") or []
     churn_windows = truth.get("benign_churn_windows") or []
@@ -158,24 +165,33 @@ def _label_and_filter_session(
         if "arp.src.hw_mac" in df_trimmed.columns
         else np.full(len(df_trimmed), "", dtype=object)
     )
-    is_attacker_pkt = (eth_src == attacker_mac) | (arp_mac == attacker_mac) if attacker_mac else np.ones(len(df_trimmed), dtype=bool)
+    is_attacker_pkt = (
+        (eth_src == attacker_mac) | (arp_mac == attacker_mac)
+        if attacker_mac
+        else np.ones(len(df_trimmed), dtype=bool)
+    )
 
     labels = np.zeros(len(df_trimmed), dtype=int)
     subtypes = np.full(len(df_trimmed), "Benign", dtype=object)
     benign_churn_mask = np.zeros(len(df_trimmed), dtype=bool)
+    churn_window_ids = np.full(len(df_trimmed), -1, dtype=int)
     drop_mask = np.isnan(ts)
 
+    next_wid = churn_window_id_offset
     for cw in churn_windows:
         c_start = float(cw["start"])
         c_end = float(cw["end"])
         in_c = (ts >= c_start) & (ts <= c_end)
         benign_churn_mask |= in_c
+        churn_window_ids[in_c] = next_wid
         subtypes[in_c] = str(cw.get("type", "Benign_GARP_Churn"))
+        next_wid += 1
 
     for w in windows:
         w_start = float(w.get("start", w.get("start_epoch")))
         w_end = float(w.get("end", w.get("end_epoch")))
-        w_type = str(w.get("type", w.get("attack_type", "MitM")))
+        raw_w_type = str(w.get("type", w.get("attack_type", "MitM")))
+        w_type = _normalize_attack_type(sess_id, raw_w_type)
 
         near_start = (ts >= (w_start - start_guard_sec)) & (ts <= (w_start + start_guard_sec))
         post_flush = (ts >= (w_end - start_guard_sec)) & (ts <= (w_end + buffer_sec))
@@ -191,7 +207,7 @@ def _label_and_filter_session(
             subtypes[inside_clean] = w_type
 
     keep_mask = ~drop_mask
-    return keep_mask, labels, subtypes, benign_churn_mask, int(drop_mask.sum())
+    return keep_mask, labels, subtypes, benign_churn_mask, churn_window_ids, int(drop_mask.sum()), next_wid
 
 
 def load_system_e_lab(
@@ -202,10 +218,7 @@ def load_system_e_lab(
     label_mode: str = "window",
     quiet: bool = False,
 ) -> Optional[Tuple[pd.DataFrame, np.ndarray, Dict[str, Any]]]:
-    """Load Sessions 1-6 (System E) with idle tail trimming, causal pre-drop stateful features, & configurable buffer.
-
-    Defaults `buffer_sec = window_sec` (e.g. 60s for 60s window) so zero post-attack rolling state leaks.
-    """
+    """Load Sessions 1-7 (System E) with idle tail trimming, causal pre-drop stateful features, & churn window IDs."""
     eff_buffer = float(window_sec) if buffer_sec is None else float(buffer_sec)
 
     if not lab_dir.exists():
@@ -224,12 +237,17 @@ def load_system_e_lab(
     label_chunks = []
     subtype_chunks = []
     churn_chunks = []
+    churn_wid_chunks = []
     session_chunks = []
     per_session_breakdown: List[Dict[str, Any]] = []
+    session_truth_map: Dict[int, Dict[str, Any]] = {}
+    session_trimmed_streams: Dict[int, Dict[str, Any]] = {}
+
     dropped_boundary_total = 0
     trimmed_tail_total = 0
     sessions_loaded: List[int] = []
     sf_info_ref: Dict[str, Any] = {}
+    next_churn_wid = 0
 
     for csv_path in csv_files:
         parts = csv_path.stem.split("_")
@@ -246,6 +264,7 @@ def load_system_e_lab(
         df_s.columns = df_s.columns.str.strip()
         with open(truth_path, "r", encoding="utf-8") as f:
             truth = json.load(f)
+        session_truth_map[sess_id] = truth
 
         # 1. Trim idle post-session tail packets beyond max(all_event_ends) + 180s
         ts_raw = pd.to_numeric(df_s["frame.time_epoch"], errors="coerce").values.astype(np.float64)
@@ -264,7 +283,7 @@ def load_system_e_lab(
             df_trimmed = df_s.reset_index(drop=True)
         trimmed_tail_total += n_tail_trimmed
 
-        # 2. Compute CAUSAL streaming stateful features on the FULL trimmed session stream BEFORE dropping buffer rows!
+        # 2. Compute CAUSAL streaming stateful features on the FULL trimmed session stream BEFORE dropping buffer rows
         df_trimmed_l2 = _attach_normalized_l2_columns(df_trimmed)
         ts_trim = pd.to_numeric(df_trimmed_l2["frame.time_epoch"], errors="coerce").fillna(0.0).values.astype(np.float64)
         sf_trim_df, info_s = compute_causal_stateful_features_stream(
@@ -272,9 +291,25 @@ def load_system_e_lab(
         )
         sf_info_ref = info_s
 
-        # 3. Apply transition/cooldown buffer & labeling (window or strict packet-level)
-        keep_mask, y_all_s, sub_all_s, churn_all_s, n_drop = _label_and_filter_session(
-            df_trimmed, truth, buffer_sec=eff_buffer, start_guard_sec=5.0, label_mode=label_mode
+        # Retain Session 7 full trimmed stream for exact Time-to-Detect (TTD from first attack packet!)
+        if sess_id == 7:
+            session_trimmed_streams[7] = {
+                "raw_df": df_trimmed_l2,
+                "X_stateless": _engineer_stateless_packet_features(df_trimmed_l2),
+                "sf_df": sf_trim_df,
+                "timestamps": ts_trim,
+                "truth": truth,
+            }
+
+        # 3. Apply causal transition buffer & labeling
+        keep_mask, y_all_s, sub_all_s, churn_all_s, churn_wids_s, n_drop, next_churn_wid = _label_and_filter_session(
+            sess_id=sess_id,
+            df_trimmed=df_trimmed,
+            truth=truth,
+            churn_window_id_offset=next_churn_wid,
+            buffer_sec=eff_buffer,
+            start_guard_sec=5.0,
+            label_mode=label_mode,
         )
         dropped_boundary_total += n_drop
         if not np.any(keep_mask):
@@ -285,20 +320,23 @@ def load_system_e_lab(
         y_kept = y_all_s[keep_mask]
         sub_kept = sub_all_s[keep_mask]
         churn_kept = churn_all_s[keep_mask]
+        churn_wids_kept = churn_wids_s[keep_mask]
 
         sub_counts = pd.Series(sub_kept).value_counts().to_dict()
         per_session_breakdown.append(
             {
                 "session_id": int(sess_id),
-                "tool": str(truth.get("tool", "dsniff")),
+                "tool": _normalize_tool_name(sess_id, str(truth.get("tool", "dsniff"))),
                 "attacker_mac": truth.get("attacker_mac", truth.get("kali_mac_address")),
+                "benign_failover_macs": truth.get("benign_failover_macs", []),
                 "raw_rows": int(len(df_s)),
                 "idle_tail_trimmed": int(n_tail_trimmed),
                 "boundary_buffer_dropped": int(n_drop),
                 "kept_rows": int(len(df_kept)),
                 "mitm_rows": int((y_kept == 1).sum()),
                 "benign_rows": int((y_kept == 0).sum()),
-                "benign_garp_churn_rows": int(churn_kept.sum()),
+                "benign_churn_rows": int(churn_kept.sum()),
+                "benign_churn_windows_count": int(len(set(w for w in churn_wids_kept if w >= 0))),
                 "subtype_counts": {str(k): int(v) for k, v in sub_counts.items()},
             }
         )
@@ -308,6 +346,7 @@ def load_system_e_lab(
         label_chunks.append(y_kept)
         subtype_chunks.append(sub_kept)
         churn_chunks.append(churn_kept)
+        churn_wid_chunks.append(churn_wids_kept)
         session_chunks.append(np.full(len(df_kept), sess_id, dtype=int))
         sessions_loaded.append(sess_id)
 
@@ -319,6 +358,7 @@ def load_system_e_lab(
     y_all = np.concatenate(label_chunks)
     subtypes_all = np.concatenate(subtype_chunks)
     benign_churn_mask = np.concatenate(churn_chunks)
+    benign_churn_window_ids = np.concatenate(churn_wid_chunks)
     session_ids = np.concatenate(session_chunks)
     total_subtype_counts = {str(k): int(v) for k, v in pd.Series(subtypes_all).value_counts().items()}
 
@@ -328,7 +368,7 @@ def load_system_e_lab(
 
     if not quiet:
         print(
-            f"[LAB LOADER v5] Loaded {len(sessions_loaded)} sessions ({len(df_raw_all)} kept rows | "
+            f"[LAB LOADER v6] Loaded {len(sessions_loaded)} sessions ({len(df_raw_all)} kept rows | "
             f"tail_trimmed={trimmed_tail_total} | buffer_dropped={dropped_boundary_total} | "
             f"W={window_sec}s, buffer={eff_buffer}s, mode={label_mode}) | Subtypes: {total_subtype_counts}",
             flush=True,
@@ -337,8 +377,8 @@ def load_system_e_lab(
     meta: Dict[str, Any] = {
         "system": "System E",
         "dataset": f"VMware {len(sessions_loaded)}-Session Lab Capture",
-        "network_type": "Multi-Session Lab LAN (dsniff + Ettercap + Scapy Low-Slow + Benign GARP Churn)",
-        "attack_types": "ARP_Spoofing + DNS_Spoofing + ARP_Spoofing_LowSlow",
+        "network_type": "Multi-Session Lab LAN (dsniff + Ettercap + Paced3s_Scapy + Slow15s/45s + ARP-Req op=1 + Benign Churn)",
+        "attack_types": "ARP_Spoofing + DNS_Spoofing + Paced3s_Scapy + Slow15s/45s + ARP_Request_Poisoning",
         "sensors_included": len(sessions_loaded),
         "sessions_loaded": sessions_loaded,
         "window_sec": float(window_sec),
@@ -348,6 +388,9 @@ def load_system_e_lab(
         "boundary_packets_dropped": int(dropped_boundary_total),
         "per_session_breakdown": per_session_breakdown,
         "attack_subtype_counts": total_subtype_counts,
+        "attack_subtypes": subtypes_all,
+        "session_truth_map": session_truth_map,
+        "session_trimmed_streams": session_trimmed_streams,
         "raw_total_rows": int(len(df_raw_all)),
         "raw_mitm_rows": int((y_all == 1).sum()),
         "raw_benign_rows": int((y_all == 0).sum()),
@@ -355,11 +398,12 @@ def load_system_e_lab(
         "raw_columns_inventory": raw_inventory,
         "stateful_provenance": {
             "category": "true_l2_mac_ip",
-            "description": "VMware 6-Session Lab: true Layer-2 MAC-IP, ARP & DNS causal streaming stateful features",
+            "description": "VMware 7-Session Lab: true Layer-2 MAC-IP, ARP & DNS causal streaming stateful features",
         },
         "precomputed_stateful_df": sf_full_all,
         "precomputed_stateful_info": sf_info_ref,
         "benign_churn_mask": benign_churn_mask,
+        "benign_churn_window_ids": benign_churn_window_ids,
         "timestamps": timestamps,
         "timestamp_col": "frame.time_epoch",
         "session_ids": session_ids,
@@ -378,150 +422,22 @@ def _tune_threshold_on_val(val_scores: np.ndarray, y_val: np.ndarray) -> float:
     return round(best_t, 4)
 
 
-def _block_bootstrap_compare(
-    y_test: np.ndarray,
-    timestamps_test: np.ndarray,
-    model_scores: Dict[str, np.ndarray],
-    model_preds: Dict[str, np.ndarray],
-    pairs: List[Tuple[str, str]],
-    block_sec: float = 10.0,
-    n_bootstrap: int = 5000,
-    random_state: int = 42,
-) -> Dict[str, Any]:
-    """Vectorized B=5000 contiguous time-block bootstrap for PR-AUC, Normalized Lift, MCC, and Val-Tuned F1."""
-    t_rel = timestamps_test - np.min(timestamps_test)
-    block_ids = np.floor(t_rel / max(block_sec, 1.0)).astype(int)
-    _, inv = np.unique(block_ids, return_inverse=True)
-    n_blocks = int(inv.max()) + 1
-    y_pos = (y_test == 1).astype(np.int64)
-
-    all_names = list(model_scores.keys())
-    f1_stats = {}
-    pr_bins = {}
-    obs_pr = {}
-    obs_f1 = {}
-    obs_mcc = {}
-
-    for mname in all_names:
-        p = model_preds[mname]
-        s = model_scores[mname]
-        p_pos = (p == 1).astype(np.int64)
-        tp = np.bincount(inv, weights=(p_pos & y_pos), minlength=n_blocks).astype(np.float64)
-        fp = np.bincount(inv, weights=(p_pos & (1 - y_pos)), minlength=n_blocks).astype(np.float64)
-        fn = np.bincount(inv, weights=((1 - p_pos) & y_pos), minlength=n_blocks).astype(np.float64)
-        tn = np.bincount(inv, weights=((1 - p_pos) & (1 - y_pos)), minlength=n_blocks).astype(np.float64)
-        f1_stats[mname] = (tp, fp, fn, tn)
-
-        uniq = np.unique(s)
-        if len(uniq) <= 256:
-            bin_ids = (len(uniq) - 1) - np.searchsorted(uniq, s)
-            k_bins = len(uniq)
-        else:
-            thrs = np.unique(np.percentile(s, np.linspace(0, 100, 257)))
-            k_bins = max(1, len(thrs) - 1)
-            bin_ids = (k_bins - 1) - np.clip(np.searchsorted(thrs[1:], s, side="right"), 0, k_bins - 1)
-        pos_m = np.zeros((n_blocks, k_bins), dtype=np.float32)
-        neg_m = np.zeros((n_blocks, k_bins), dtype=np.float32)
-        np.add.at(pos_m, (inv[y_test == 1], bin_ids[y_test == 1]), 1.0)
-        np.add.at(neg_m, (inv[y_test == 0], bin_ids[y_test == 0]), 1.0)
-        pr_bins[mname] = (pos_m, neg_m)
-
-        obs_pr[mname] = float(average_precision_score(y_test, s)) if len(np.unique(y_test)) == 2 else float("nan")
-        obs_f1[mname] = float(f1_score(y_test, p, zero_division=0))
-        obs_mcc[mname] = float(matthews_corrcoef(y_test, p)) if len(np.unique(y_test)) == 2 else 0.0
-
-    rng = np.random.default_rng(random_state)
-    probs_b = np.full(n_blocks, 1.0 / n_blocks, dtype=np.float64)
-    chunk = 500
-    d_pr = {pair: np.empty(n_bootstrap, dtype=np.float64) for pair in pairs}
-    d_f1 = {pair: np.empty(n_bootstrap, dtype=np.float64) for pair in pairs}
-
-    for start in range(0, n_bootstrap, chunk):
-        end = min(start + chunk, n_bootstrap)
-        m = end - start
-        counts = rng.multinomial(n_blocks, probs_b, size=m).astype(np.float64)
-        counts_f32 = counts.astype(np.float32)
-
-        f1_b = {}
-        pr_b = {}
-        for mname in all_names:
-            tp_v, fp_v, fn_v, _ = f1_stats[mname]
-            TP, FP, FN = counts @ tp_v, counts @ fp_v, counts @ fn_v
-            den = 2.0 * TP + FP + FN
-            f1_b[mname] = np.where(den > 0, (2.0 * TP) / den, 0.0)
-
-            pos_m, neg_m = pr_bins[mname]
-            tp_k = (counts_f32 @ pos_m).astype(np.float64)
-            fp_k = (counts_f32 @ neg_m).astype(np.float64)
-            cum_tp = np.cumsum(tp_k, axis=1)
-            cum_fp = np.cumsum(fp_k, axis=1)
-            tot_p = cum_tp[:, -1:]
-            prec = cum_tp / np.maximum(cum_tp + cum_fp, 1.0)
-            rec = cum_tp / np.maximum(tot_p, 1.0)
-            pr_b[mname] = np.sum(prec * np.diff(rec, axis=1, prepend=0.0), axis=1)
-
-        for pair in pairs:
-            a, b = pair
-            d_pr[pair][start:end] = pr_b[a] - pr_b[b]
-            d_f1[pair][start:end] = f1_b[a] - f1_b[b]
-
-    p_floor = 1.0 / (n_bootstrap + 1.0)
-
-    def _summarize(obs_dict: Dict[str, float], boot_dict: Dict[Tuple[str, str], np.ndarray]) -> Dict[str, Any]:
-        out = {}
-        raw_ps = []
-        keys = []
-        for pair in pairs:
-            a, b = pair
-            key = f"{a}__vs__{b}"
-            keys.append(key)
-            arr = boot_dict[pair]
-            obs_delta = obs_dict[a] - obs_dict[b]
-            ci = [round(float(np.percentile(arr, 2.5)), 4), round(float(np.percentile(arr, 97.5)), 4)]
-            n_le = int(np.sum(arr <= 0.0))
-            n_ge = int(np.sum(arr >= 0.0))
-            p_raw = min(1.0, (2.0 * min(n_le, n_ge) + 1.0) / (n_bootstrap + 1.0))
-            at_floor = bool(min(n_le, n_ge) == 0)
-            raw_ps.append(p_raw)
-            out[key] = {
-                "mean_a": round(obs_dict[a], 4),
-                "mean_b": round(obs_dict[b], 4),
-                "delta": round(obs_delta, 4),
-                "delta_95ci": ci,
-                "p_raw": round(float(p_raw), 6),
-                "p_raw_at_resolution_floor": at_floor,
-                "p_raw_reporting": f"p < {p_floor:.4g}" if at_floor else f"p = {p_raw:.6f}",
-            }
-        rej, p_holm, _, _ = multipletests(raw_ps, alpha=0.05, method="holm")
-        for k, hp, sig in zip(keys, p_holm, rej):
-            out[k]["p_holm"] = round(float(hp), 6)
-            out[k]["significant_holm_0.05"] = bool(sig)
-        return out
-
-    return {
-        "n_time_blocks": int(n_blocks),
-        "block_sec": float(block_sec),
-        "n_bootstrap": int(n_bootstrap),
-        "p_resolution_floor": round(p_floor, 6),
-        "pr_auc_comparisons": _summarize(obs_pr, d_pr),
-        "val_tuned_f1_comparisons": _summarize(obs_f1, d_f1),
-    }
-
-
-def run_lab_cross_session_evaluation_v5(
+def run_lab_cross_session_evaluation_v6(
     X_df: pd.DataFrame,
     y: np.ndarray,
     meta: Dict[str, Any],
     rf_template: RandomForestClassifier,
     n_bootstrap: int = 5000,
     random_state: int = 42,
-) -> Dict[str, Any]:
-    """Run v5 blind cross-tool tests (S5 Ettercap & S6 Scapy Low-Slow), B=5000 block bootstrap, & 6x6 matrix."""
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """v6 System E evaluation: separated Split_A / Split_B protocols, 3-variant Arpwatch, 60s block bootstrap, 7x7 matrix, & Session 7 per-regime TTD."""
     session_ids = np.asarray(meta["session_ids"], dtype=int)
     raw_df = meta["raw_unstripped_df"]
     timestamps = meta["timestamps"]
     sf_all_df = meta["precomputed_stateful_df"]
     churn_all = meta["benign_churn_mask"]
+    churn_wids_all = meta["benign_churn_window_ids"]
+    subtypes_all = np.asarray(meta["attack_subtypes"], dtype=object)
     unique_sessions = sorted(int(s) for s in np.unique(session_ids))
 
     X_sf_all = sf_all_df.values.astype(np.float32)
@@ -532,6 +448,7 @@ def run_lab_cross_session_evaluation_v5(
         va_idx: Optional[np.ndarray],
         te_idx: np.ndarray,
         run_bootstrap: bool = False,
+        return_models: bool = False,
     ) -> Dict[str, Any]:
         prep = _fit_transform_on_indices(
             df_clean=df_clean, numeric_cols=num_cols, categorical_cols=cat_cols,
@@ -548,6 +465,7 @@ def run_lab_cross_session_evaluation_v5(
             X_va_sl = prep_va.X_test_raw
 
         churn_te = churn_all[te_idx] if churn_all is not None else None
+        churn_wids_te = churn_wids_all[te_idx] if churn_wids_all is not None else None
 
         def _fit_score(X_tr_m: np.ndarray, X_va_m: Optional[np.ndarray], X_te_m: np.ndarray):
             clf = clone(rf_template)
@@ -558,31 +476,52 @@ def run_lab_cross_session_evaluation_v5(
             te_probs = clf.predict_proba(X_te_m)[:, 1]
             te_preds = (te_probs >= val_thr).astype(int)
             m = compute_v5_binary_metrics(
-                y[te_idx], te_probs, threshold=val_thr, preds_override=te_preds, benign_churn_mask=churn_te
+                y[te_idx],
+                te_probs,
+                threshold=val_thr,
+                preds_override=te_preds,
+                benign_churn_mask=churn_te,
+                benign_churn_window_ids=churn_wids_te,
             )
-            return m, te_probs, te_preds
+            return m, te_probs, te_preds, clf, val_thr
 
-        m_sl, s_sl, p_sl = _fit_score(prep.X_train_raw, X_va_sl, prep.X_test_raw)
-        m_sf, s_sf, p_sf = _fit_score(
+        m_sl, s_sl, p_sl, clf_sl, thr_sl = _fit_score(prep.X_train_raw, X_va_sl, prep.X_test_raw)
+        m_sf, s_sf, p_sf, clf_sf, thr_sf = _fit_score(
             X_sf_all[tr_idx], X_sf_all[va_idx] if va_idx is not None else None, X_sf_all[te_idx]
         )
         X_cb_tr = np.hstack([prep.X_train_raw, X_sf_all[tr_idx]])
         X_cb_va = np.hstack([X_va_sl, X_sf_all[va_idx]]) if X_va_sl is not None else None
         X_cb_te = np.hstack([prep.X_test_raw, X_sf_all[te_idx]])
-        m_cb, s_cb, p_cb = _fit_score(X_cb_tr, X_cb_va, X_cb_te)
+        m_cb, s_cb, p_cb, clf_cb, thr_cb = _fit_score(X_cb_tr, X_cb_va, X_cb_te)
 
-        # Real Learned Binding-Table Arpwatch (bindings learned on train, threshold tuned on Val)
-        arp = RealArpwatchBaseline(window_sec=meta.get("window_sec", 60.0))
-        arp.fit_bindings(raw_df.iloc[tr_idx], y[tr_idx], sf_all_df.iloc[tr_idx])
-        if va_idx is not None and len(np.unique(y[va_idx])) == 2:
-            arp.tune_threshold(raw_df.iloc[va_idx], sf_all_df.iloc[va_idx], y[va_idx])
-        else:
-            arp.tune_threshold(raw_df.iloc[tr_idx], sf_all_df.iloc[tr_idx], y[tr_idx])
-        m_arp, s_arp, p_arp = arp.evaluate(
-            raw_df.iloc[te_idx], sf_all_df.iloc[te_idx], y[te_idx], benign_churn_mask=churn_te
-        )
+        # Evaluate all 3 explicitly ablated Arpwatch variants (bindings from train, threshold from Val!)
+        va_use = va_idx if (va_idx is not None and len(np.unique(y[va_idx])) == 2) else tr_idx
+        rule_objs: Dict[str, RealArpwatchBaseline] = {}
+        rule_metrics: Dict[str, Any] = {}
+        rule_scores: Dict[str, np.ndarray] = {}
+        rule_preds: Dict[str, np.ndarray] = {}
 
-        out = {
+        for var_key, disp_name in [
+            ("binding_only", "Arpwatch_BindingOnly"),
+            ("binding_plus_garp", "Arpwatch_BindingPlusGARP"),
+            ("full", "Arpwatch_Full"),
+        ]:
+            arp = RealArpwatchBaseline(window_sec=meta.get("window_sec", 60.0), variant=var_key)
+            arp.fit_bindings(raw_df.iloc[tr_idx], y[tr_idx], sf_all_df.iloc[tr_idx])
+            arp.tune_threshold(raw_df.iloc[va_use], sf_all_df.iloc[va_use], y[va_use])
+            m_r, s_r, p_r = arp.evaluate(
+                raw_df.iloc[te_idx],
+                sf_all_df.iloc[te_idx],
+                y[te_idx],
+                benign_churn_mask=churn_te,
+                benign_churn_window_ids=churn_wids_te,
+            )
+            rule_objs[disp_name] = arp
+            rule_metrics[disp_name] = m_r
+            rule_scores[disp_name] = s_r
+            rule_preds[disp_name] = p_r
+
+        out: Dict[str, Any] = {
             "n_train": int(len(tr_idx)),
             "n_val": int(len(va_idx)) if va_idx is not None else 0,
             "n_test": int(len(te_idx)),
@@ -591,76 +530,234 @@ def run_lab_cross_session_evaluation_v5(
             "stateless_only": m_sl,
             "stateful_only": m_sf,
             "combined_rf": m_cb,
-            "real_arpwatch": m_arp,
+            "arpwatch_variants": rule_metrics,
+            "real_arpwatch": rule_metrics["Arpwatch_Full"],
         }
+
         if run_bootstrap and len(np.unique(y[te_idx])) == 2:
-            out["block_bootstrap_B5000"] = _block_bootstrap_compare(
+            out["block_bootstrap_60s_B5000"] = block_bootstrap_60s_compare(
                 y_test=y[te_idx],
                 timestamps_test=timestamps[te_idx],
                 model_scores={
                     "Combined RF": s_cb,
                     "Stateful-Only RF": s_sf,
                     "Stateless-Only RF": s_sl,
-                    "Real Arpwatch": s_arp,
+                    "Arpwatch_BindingOnly": rule_scores["Arpwatch_BindingOnly"],
+                    "Arpwatch_Full": rule_scores["Arpwatch_Full"],
                 },
                 model_preds={
                     "Combined RF": p_cb,
                     "Stateful-Only RF": p_sf,
                     "Stateless-Only RF": p_sl,
-                    "Real Arpwatch": p_arp,
+                    "Arpwatch_BindingOnly": rule_preds["Arpwatch_BindingOnly"],
+                    "Arpwatch_Full": rule_preds["Arpwatch_Full"],
                 },
                 pairs=[
                     ("Combined RF", "Stateless-Only RF"),
-                    ("Combined RF", "Real Arpwatch"),
-                    ("Combined RF", "Stateful-Only RF"),
                     ("Stateful-Only RF", "Stateless-Only RF"),
-                    ("Stateful-Only RF", "Real Arpwatch"),
+                    ("Combined RF", "Stateful-Only RF"),
+                    ("Combined RF", "Arpwatch_BindingOnly"),
+                    ("Combined RF", "Arpwatch_Full"),
+                    ("Stateful-Only RF", "Arpwatch_BindingOnly"),
+                    ("Stateful-Only RF", "Arpwatch_Full"),
                 ],
-                block_sec=10.0,
+                block_sec=60.0,
                 n_bootstrap=n_bootstrap,
                 random_state=random_state,
             )
+
+        if return_models:
+            out["_artifacts"] = {
+                "clf_sl": clf_sl, "thr_sl": thr_sl,
+                "clf_sf": clf_sf, "thr_sf": thr_sf,
+                "clf_cb": clf_cb, "thr_cb": thr_cb,
+                "arp_binding_only": rule_objs["Arpwatch_BindingOnly"],
+                "arp_full": rule_objs["Arpwatch_Full"],
+                "scores_te": {
+                    "Stateless-Only RF": s_sl,
+                    "Stateful-Only RF": s_sf,
+                    "Combined RF": s_cb,
+                    "Arpwatch_BindingOnly": rule_scores["Arpwatch_BindingOnly"],
+                    "Arpwatch_Full": rule_scores["Arpwatch_Full"],
+                },
+                "preds_te": {
+                    "Stateless-Only RF": p_sl,
+                    "Stateful-Only RF": p_sf,
+                    "Combined RF": p_cb,
+                    "Arpwatch_BindingOnly": rule_preds["Arpwatch_BindingOnly"],
+                    "Arpwatch_Full": rule_preds["Arpwatch_Full"],
+                },
+                "feature_names_sl": list(prep.feature_names),
+            }
         return out
 
-    # 1. Blind Cross-Tool & Cross-Session Tests
-    blind_tests: Dict[str, Any] = {}
+    # =========================================================================
+    # 1. SEPARATED BLIND PROTOCOLS: Split_A vs. Split_B
+    # =========================================================================
+    split_a: Dict[str, Any] = {}
     if set([1, 2, 3, 4]).issubset(set(unique_sessions)):
-        # Legacy S1+S2 -> Val S3 -> Test S4
-        blind_tests["blind_S4_dsniff_rotated_mac"] = _eval_split(
+        s4_res = _eval_split(
             np.where(np.isin(session_ids, [1, 2]))[0],
             np.where(session_ids == 3)[0],
             np.where(session_ids == 4)[0],
             run_bootstrap=True,
         )
-        blind_tests["blind_S4_dsniff_rotated_mac"]["split_spec"] = "Train=S1+S2, Val=S3, Blind Test=S4 (dsniff rotated MAC)"
+        s4_res["split_spec"] = "Split_A: Train=S1+S2, Val=S3, Blind Test=S4 (dsniff rotated MAC)"
+        split_a = {
+            "protocol": "Split_A (Train=S1+S2, Val=S3, Blind Test=S4)",
+            "blind_S4_dsniff_rotated_mac": s4_res,
+        }
+
+    split_b: Dict[str, Any] = {
+        "protocol": "Split_B (Train=S1+S2+S3, Val=S4, Blind Tests=S5, S6, S7 — S4 strictly Validation, never Blind here)",
+    }
+    session7_ttd_report: Dict[str, Any] = {}
 
     if set([1, 2, 3, 4, 5]).issubset(set(unique_sessions)):
-        blind_tests["blind_S5_ettercap_benign_churn"] = _eval_split(
+        r5 = _eval_split(
             np.where(np.isin(session_ids, [1, 2, 3]))[0],
             np.where(session_ids == 4)[0],
             np.where(session_ids == 5)[0],
             run_bootstrap=True,
         )
-        blind_tests["blind_S5_ettercap_benign_churn"]["split_spec"] = (
-            "Train=S1+S2+S3, Val=S4, Blind Test=S5 (Ettercap + Benign GARP Churn)"
-        )
+        r5["split_spec"] = "Split_B: Train=S1+S2+S3, Val=S4, Blind Test=S5 (Ettercap + Benign GARP Churn)"
+        split_b["blind_S5_ettercap_benign_churn"] = r5
 
     if set([1, 2, 3, 4, 6]).issubset(set(unique_sessions)):
-        blind_tests["blind_S6_scapy_low_slow_benign_churn"] = _eval_split(
+        r6 = _eval_split(
             np.where(np.isin(session_ids, [1, 2, 3]))[0],
             np.where(session_ids == 4)[0],
             np.where(session_ids == 6)[0],
             run_bootstrap=True,
         )
-        blind_tests["blind_S6_scapy_low_slow_benign_churn"]["split_spec"] = (
-            "Train=S1+S2+S3, Val=S4, Blind Test=S6 (Scapy Low-and-Slow + Benign GARP Churn)"
-        )
+        r6["split_spec"] = "Split_B: Train=S1+S2+S3, Val=S4, Blind Test=S6 (Paced3s_Scapy + Benign GARP Churn)"
+        split_b["blind_S6_Paced3s_Scapy_benign_churn"] = r6
 
-    # 2. Full 6x6 Cross-Session Generalization Matrix (all 30 off-diagonal S_i -> S_j pairs)
+    if set([1, 2, 3, 4, 7]).issubset(set(unique_sessions)):
+        te7_idx = np.where(session_ids == 7)[0]
+        r7 = _eval_split(
+            np.where(np.isin(session_ids, [1, 2, 3]))[0],
+            np.where(session_ids == 4)[0],
+            te7_idx,
+            run_bootstrap=True,
+            return_models=True,
+        )
+        art7 = r7.pop("_artifacts")
+        r7["split_spec"] = (
+            "Split_B: Train=S1+S2+S3, Val=S4, Blind Test=S7 "
+            "(Slow15s + Slow45s + ARP_Request_Poisoning op=1 + Benign_Binding_Change_Churn)"
+        )
+        split_b["blind_S7_slow_arpreq_binding_churn"] = r7
+
+        # =====================================================================
+        # SESSION 7 PER-ATTACK-REGIME METRICS & TIME-TO-DETECT (TTD in seconds)
+        # =====================================================================
+        sub7 = subtypes_all[te7_idx]
+        y7 = y[te7_idx]
+        benign7_mask = (y7 == 0)
+        churn7_mask = churn_all[te7_idx]
+        churn7_wids = churn_wids_all[te7_idx]
+
+        # Full trimmed Session 7 stream for exact Time-to-Detect from the VERY FIRST attack packet
+        s7_trim = meta.get("session_trimmed_streams", {}).get(7)
+        trim_preds: Dict[str, np.ndarray] = {}
+        trim_ts = None
+        truth7 = meta.get("session_truth_map", {}).get(7, {})
+
+        if s7_trim is not None:
+            trim_ts = s7_trim["timestamps"]
+            X_sl_trim = s7_trim["X_stateless"][art7["feature_names_sl"]].values.astype(np.float32)
+            X_sf_trim = s7_trim["sf_df"].values.astype(np.float32)
+            X_cb_trim = np.hstack([X_sl_trim, X_sf_trim])
+
+            trim_preds["Stateless-Only RF"] = (art7["clf_sl"].predict_proba(X_sl_trim)[:, 1] >= art7["thr_sl"]).astype(int)
+            trim_preds["Stateful-Only RF"] = (art7["clf_sf"].predict_proba(X_sf_trim)[:, 1] >= art7["thr_sf"]).astype(int)
+            trim_preds["Combined RF"] = (art7["clf_cb"].predict_proba(X_cb_trim)[:, 1] >= art7["thr_cb"]).astype(int)
+            trim_preds["Arpwatch_BindingOnly"] = (
+                art7["arp_binding_only"].score_stream(s7_trim["raw_df"], s7_trim["sf_df"])
+                >= art7["arp_binding_only"].threshold
+            ).astype(int)
+            trim_preds["Arpwatch_Full"] = (
+                art7["arp_full"].score_stream(s7_trim["raw_df"], s7_trim["sf_df"])
+                >= art7["arp_full"].threshold
+            ).astype(int)
+
+        windows7_by_type = {str(w["type"]): w for w in (truth7.get("windows") or [])}
+        per_regime: Dict[str, Any] = {}
+        model_order = ["Stateless-Only RF", "Stateful-Only RF", "Combined RF", "Arpwatch_BindingOnly", "Arpwatch_Full"]
+
+        for regime_name in ("ARP_Spoofing_Slow15s", "ARP_Spoofing_Slow45s", "ARP_Request_Poisoning"):
+            reg_mask = (sub7 == regime_name)
+            eval_mask = reg_mask | benign7_mask
+            if not np.any(reg_mask):
+                continue
+
+            y_reg = (sub7[eval_mask] == regime_name).astype(int)
+            reg_models_out: Dict[str, Any] = {}
+
+            w_info = windows7_by_type.get(regime_name)
+            for mname in model_order:
+                sc_m = art7["scores_te"][mname][eval_mask]
+                pr_m = art7["preds_te"][mname][eval_mask]
+                thr_m = (
+                    art7["thr_sl"] if mname == "Stateless-Only RF"
+                    else art7["thr_sf"] if mname == "Stateful-Only RF"
+                    else art7["thr_cb"] if mname == "Combined RF"
+                    else art7["arp_binding_only"].threshold if mname == "Arpwatch_BindingOnly"
+                    else art7["arp_full"].threshold
+                )
+                mm = compute_v5_binary_metrics(
+                    y_reg,
+                    sc_m,
+                    threshold=thr_m,
+                    preds_override=pr_m,
+                    benign_churn_mask=churn7_mask[eval_mask],
+                    benign_churn_window_ids=churn7_wids[eval_mask],
+                )
+                # Detection rate on this regime's kept attack packets
+                mm["regime_attack_recall"] = round(float((art7["preds_te"][mname][reg_mask] == 1).mean()), 4)
+
+                # Time-to-Detect (TTD in seconds from FIRST attack packet in ground-truth window to FIRST TP alert)
+                ttd_block: Dict[str, Any] = {"detected": False, "ttd_sec": None}
+                if w_info is not None and trim_ts is not None and mname in trim_preds:
+                    w_start, w_end = float(w_info["start"]), float(w_info["end"])
+                    in_w = (trim_ts >= w_start) & (trim_ts <= w_end)
+                    if np.any(in_w):
+                        ts_w = trim_ts[in_w]
+                        pr_w = trim_preds[mname][in_w]
+                        first_att_ts = float(ts_w[0])
+                        tp_pos = np.where(pr_w == 1)[0]
+                        ttd_block = {
+                            "detected": bool(len(tp_pos) > 0),
+                            "ttd_sec": round(float(ts_w[tp_pos[0]] - first_att_ts), 3) if len(tp_pos) > 0 else None,
+                            "ttd_from_window_start_sec": round(float(ts_w[tp_pos[0]] - w_start), 3) if len(tp_pos) > 0 else None,
+                            "window_duration_sec": round(w_end - w_start, 1),
+                            "n_window_packets_total": int(in_w.sum()),
+                            "n_window_packets_flagged": int(pr_w.sum()),
+                            "window_packet_recall": round(float(pr_w.mean()), 4),
+                        }
+                mm["time_to_detect"] = ttd_block
+                reg_models_out[mname] = mm
+
+            per_regime[regime_name] = {
+                "n_kept_regime_attack_rows": int(reg_mask.sum()),
+                "n_kept_benign_rows": int(benign7_mask.sum()),
+                "models": reg_models_out,
+            }
+
+        session7_ttd_report = {
+            "protocol": "Split_B (Train=S1+S2+S3, Val=S4, Blind Test=S7)",
+            "session_7_truth": truth7,
+            "overall_session_7": r7,
+            "per_attack_regime_and_ttd": per_regime,
+        }
+
+    # =========================================================================
+    # 2. FULL 7x7 CROSS-SESSION GENERALIZATION MATRIX (42 off-diagonal pairs)
+    # =========================================================================
     matrix_rows: List[Dict[str, Any]] = []
     for s_tr in unique_sessions:
         tr_i = np.where(session_ids == s_tr)[0]
-        # Use a non-test held-out session for validation threshold when available (avoiding test leakage)
         for s_te in unique_sessions:
             te_j = np.where(session_ids == s_te)[0]
             if len(np.unique(y[tr_i])) < 2 or len(np.unique(y[te_j])) < 2:
@@ -684,10 +781,12 @@ def run_lab_cross_session_evaluation_v5(
                     "combined_norm_lift": r["combined_rf"]["normalized_lift"],
                     "combined_mcc": r["combined_rf"]["mcc"],
                     "combined_f1": r["combined_rf"]["f1_val_tuned"],
-                    "arpwatch_pr_auc": r["real_arpwatch"]["pr_auc"],
-                    "arpwatch_norm_lift": r["real_arpwatch"]["normalized_lift"],
-                    "arpwatch_mcc": r["real_arpwatch"]["mcc"],
-                    "arpwatch_f1": r["real_arpwatch"]["f1_val_tuned"],
+                    "arpwatch_binding_only_pr_auc": r["arpwatch_variants"]["Arpwatch_BindingOnly"]["pr_auc"],
+                    "arpwatch_binding_only_mcc": r["arpwatch_variants"]["Arpwatch_BindingOnly"]["mcc"],
+                    "arpwatch_full_pr_auc": r["arpwatch_variants"]["Arpwatch_Full"]["pr_auc"],
+                    "arpwatch_full_norm_lift": r["arpwatch_variants"]["Arpwatch_Full"]["normalized_lift"],
+                    "arpwatch_full_mcc": r["arpwatch_variants"]["Arpwatch_Full"]["mcc"],
+                    "arpwatch_full_f1": r["arpwatch_variants"]["Arpwatch_Full"]["f1_val_tuned"],
                 }
             )
 
@@ -698,7 +797,8 @@ def run_lab_cross_session_evaluation_v5(
             "stateless_pr_auc", "stateless_norm_lift", "stateless_mcc",
             "stateful_pr_auc", "stateful_norm_lift", "stateful_mcc",
             "combined_pr_auc", "combined_norm_lift", "combined_mcc",
-            "arpwatch_pr_auc", "arpwatch_norm_lift", "arpwatch_mcc",
+            "arpwatch_binding_only_pr_auc", "arpwatch_binding_only_mcc",
+            "arpwatch_full_pr_auc", "arpwatch_full_norm_lift", "arpwatch_full_mcc",
         ):
             vals = [row[key] for row in off_diag if row[key] is not None]
             off_diag_summary[key] = {
@@ -706,22 +806,23 @@ def run_lab_cross_session_evaluation_v5(
                 "std": round(float(np.std(vals, ddof=1)), 4) if len(vals) > 1 else 0.0,
             }
 
-    return {
+    cross_eval = {
         "sessions_loaded": unique_sessions,
         "n_off_diagonal_pairs": len(off_diag),
-        "blind_cross_tool_tests": blind_tests,
+        "Split_A": split_a,
+        "Split_B": split_b,
         "off_diagonal_summary": off_diag_summary,
-        "cross_session_matrix_6x6": matrix_rows,
+        "cross_session_matrix_7x7": matrix_rows,
     }
+    return cross_eval, session7_ttd_report
 
 
-def run_system_e_sensitivity_and_ablations(
+def run_system_e_sensitivity_and_ablations_v6(
     lab_dir: Path,
     rf_template: RandomForestClassifier,
     random_state: int = 42,
 ) -> Tuple[pd.DataFrame, pd.DataFrame, Dict[str, Any]]:
-    """Task 5 (v5): System E window/buffer sweep, per-feature LOO & single-feature ablation, & packet vs window labels."""
-    # 1. Window & buffer sweep: W in [5, 10, 30, 60] with buffer=W, PLUS (W=60, buffer=5) leakage check
+    """v6 System E sensitivity: window/buffer sweep (S5/S6/S7), 9-feature ablation, & packet-vs-window (+ non-circular MAC drop)."""
     sweep_configs = [
         (5.0, 5.0, "matched_buffer_W5"),
         (10.0, 10.0, "matched_buffer_W10"),
@@ -741,8 +842,13 @@ def run_system_e_sensitivity_and_ablations(
         s_ids = m_w["session_ids"]
         sf_df = m_w["precomputed_stateful_df"]
         churn = m_w["benign_churn_mask"]
+        churn_wids = m_w["benign_churn_window_ids"]
 
-        for target_sess, test_label in [(5, "Blind_S5_Ettercap"), (6, "Blind_S6_LowSlow")]:
+        for target_sess, test_label in [
+            (5, "Blind_S5_Ettercap"),
+            (6, "Blind_S6_Paced3s_Scapy"),
+            (7, "Blind_S7_Slow_ArpReq"),
+        ]:
             if not set([1, 2, 3, 4, target_sess]).issubset(set(m_w["sessions_loaded"])):
                 continue
             tr_i = np.where(np.isin(s_ids, [1, 2, 3]))[0]
@@ -757,8 +863,11 @@ def run_system_e_sensitivity_and_ablations(
             clf.fit(X_tr_cb, y_w[tr_i])
             thr = _tune_threshold_on_val(clf.predict_proba(X_va_cb)[:, 1], y_w[va_i])
             probs = clf.predict_proba(X_te_cb)[:, 1]
-            bm = compute_v5_binary_metrics(y_w[te_i], probs, threshold=thr, benign_churn_mask=churn[te_i])
-
+            bm = compute_v5_binary_metrics(
+                y_w[te_i], probs, threshold=thr,
+                benign_churn_mask=churn[te_i],
+                benign_churn_window_ids=churn_wids[te_i],
+            )
             sweep_rows.append(
                 {
                     "Config": tag,
@@ -774,13 +883,17 @@ def run_system_e_sensitivity_and_ablations(
                     "mcc": bm["mcc"],
                     "f1_val_tuned": bm["f1_val_tuned"],
                     "f1_trivial_all_pos": bm["f1_trivial_all_pos"],
-                    "benign_garp_churn_fpr": bm["benign_garp_churn_fpr"],
+                    "benign_churn_fp_packets": bm.get("benign_churn_fp_packets"),
+                    "benign_churn_total_packets": bm.get("benign_churn_total_packets"),
+                    "benign_churn_fpr": bm.get("benign_churn_fpr"),
+                    "benign_churn_fp_windows": bm.get("benign_churn_fp_windows"),
+                    "benign_churn_total_windows": bm.get("benign_churn_total_windows"),
                 }
             )
 
     df_window_sweep = pd.DataFrame(sweep_rows)
 
-    # 2. Per-feature ablation across all 9 stateful features (LOO + Single-Feature) on Blind S5 & S6
+    # 2. Per-feature ablation across all 9 stateful features (LOO + Single-Feature) on Blind S5+S6+S7
     loaded_60 = load_system_e_lab(
         lab_dir=lab_dir, window_sec=60.0, buffer_sec=60.0, label_mode="window", quiet=True
     )
@@ -792,21 +905,21 @@ def run_system_e_sensitivity_and_ablations(
         sf_cols = list(sf_60.columns)
         tr_i = np.where(np.isin(s_ids, [1, 2, 3]))[0]
         va_i = np.where(s_ids == 4)[0]
-        te_56 = np.where(np.isin(s_ids, [5, 6]))[0]
-        if len(te_56) == 0:
-            te_56 = np.where(s_ids == 4)[0]
+        te_567 = np.where(np.isin(s_ids, [5, 6, 7]))[0]
+        if len(te_567) == 0:
+            te_567 = np.where(s_ids == 4)[0]
             va_i = np.where(s_ids == 3)[0]
             tr_i = np.where(np.isin(s_ids, [1, 2]))[0]
 
         def _eval_sf_subset(cols_sub: List[str], mode_lbl: str, feat_lbl: str) -> None:
             X_tr_s = sf_60.iloc[tr_i][cols_sub].values.astype(np.float32)
             X_va_s = sf_60.iloc[va_i][cols_sub].values.astype(np.float32)
-            X_te_s = sf_60.iloc[te_56][cols_sub].values.astype(np.float32)
+            X_te_s = sf_60.iloc[te_567][cols_sub].values.astype(np.float32)
             clf = clone(rf_template)
             clf.fit(X_tr_s, y_60[tr_i])
             thr = _tune_threshold_on_val(clf.predict_proba(X_va_s)[:, 1], y_60[va_i])
             probs = clf.predict_proba(X_te_s)[:, 1]
-            bm = compute_v5_binary_metrics(y_60[te_56], probs, threshold=thr)
+            bm = compute_v5_binary_metrics(y_60[te_567], probs, threshold=thr)
             feat_rows.append(
                 {
                     "Ablation_Mode": mode_lbl,
@@ -827,7 +940,8 @@ def run_system_e_sensitivity_and_ablations(
 
     df_feat_ablation = pd.DataFrame(feat_rows)
 
-    # 3. Packet-level vs Window-level ground-truth comparison on Sessions 5 & 6
+    # 3. Packet-level vs Window-level ground-truth comparison on S5, S6, AND S7
+    #    PLUS non-circular ablation dropping per-source-MAC feature (`sf_unique_ips_per_src_mac`)!
     pkt_vs_win: Dict[str, Any] = {}
     for mode in ("window", "packet"):
         loaded_m = load_system_e_lab(
@@ -840,41 +954,66 @@ def run_system_e_sensitivity_and_ablations(
         sf_m = meta_m["precomputed_stateful_df"]
         raw_m = meta_m["raw_unstripped_df"]
         churn_m = meta_m["benign_churn_mask"]
+        churn_wids_m = meta_m["benign_churn_window_ids"]
+
+        sf_cols_all = list(sf_m.columns)
+        sf_cols_noncirc = [c for c in sf_cols_all if c != "sf_unique_ips_per_src_mac"]
 
         mode_out: Dict[str, Any] = {}
-        for target_s, s_name in [(5, "Session_5_Ettercap"), (6, "Session_6_LowSlow")]:
+        for target_s, s_name in [
+            (5, "Session_5_Ettercap"),
+            (6, "Session_6_Paced3s_Scapy"),
+            (7, "Session_7_Slow_ArpReq"),
+        ]:
             if not set([1, 2, 3, 4, target_s]).issubset(set(meta_m["sessions_loaded"])):
                 continue
             tr_i = np.where(np.isin(s_ids, [1, 2, 3]))[0]
             va_i = np.where(s_ids == 4)[0]
             te_i = np.where(s_ids == target_s)[0]
 
-            # Evaluate Stateless, Stateful, Combined, Real Arpwatch
             res_s: Dict[str, Any] = {"pi_test": round(float(y_m[te_i].mean()), 4)}
-            for lbl_k, X_mat in [
+            specs = [
                 ("stateless_only", X_m.values.astype(np.float32)),
-                ("stateful_only", sf_m.values.astype(np.float32)),
-                ("combined_rf", np.hstack([X_m.values, sf_m.values]).astype(np.float32)),
-            ]:
+                ("stateful_only_all9", sf_m[sf_cols_all].values.astype(np.float32)),
+                ("combined_rf_all9", np.hstack([X_m.values, sf_m[sf_cols_all].values]).astype(np.float32)),
+            ]
+            if mode == "packet":
+                # Non-circular ablation dropping per-source-MAC feature (`sf_unique_ips_per_src_mac`)
+                specs.extend(
+                    [
+                        ("stateful_only_non_circular_no_src_mac_feat", sf_m[sf_cols_noncirc].values.astype(np.float32)),
+                        ("combined_rf_non_circular_no_src_mac_feat", np.hstack([X_m.values, sf_m[sf_cols_noncirc].values]).astype(np.float32)),
+                    ]
+                )
+
+            for lbl_k, X_mat in specs:
                 clf = clone(rf_template)
                 clf.fit(X_mat[tr_i], y_m[tr_i])
                 thr = _tune_threshold_on_val(clf.predict_proba(X_mat[va_i])[:, 1], y_m[va_i])
                 res_s[lbl_k] = compute_v5_binary_metrics(
-                    y_m[te_i], clf.predict_proba(X_mat[te_i])[:, 1], threshold=thr, benign_churn_mask=churn_m[te_i]
+                    y_m[te_i],
+                    clf.predict_proba(X_mat[te_i])[:, 1],
+                    threshold=thr,
+                    benign_churn_mask=churn_m[te_i],
+                    benign_churn_window_ids=churn_wids_m[te_i],
                 )
-            arp = RealArpwatchBaseline(window_sec=60.0)
-            arp.fit_bindings(raw_m.iloc[tr_i], y_m[tr_i], sf_m.iloc[tr_i])
-            arp.tune_threshold(raw_m.iloc[va_i], sf_m.iloc[va_i], y_m[va_i])
-            res_s["real_arpwatch"], _, _ = arp.evaluate(
-                raw_m.iloc[te_i], sf_m.iloc[te_i], y_m[te_i], benign_churn_mask=churn_m[te_i]
-            )
+
+            for var_k, disp_n in [("binding_only", "Arpwatch_BindingOnly"), ("full", "Arpwatch_Full")]:
+                arp = RealArpwatchBaseline(window_sec=60.0, variant=var_k)
+                arp.fit_bindings(raw_m.iloc[tr_i], y_m[tr_i], sf_m.iloc[tr_i])
+                arp.tune_threshold(raw_m.iloc[va_i], sf_m.iloc[va_i], y_m[va_i])
+                res_s[disp_n], _, _ = arp.evaluate(
+                    raw_m.iloc[te_i], sf_m.iloc[te_i], y_m[te_i],
+                    benign_churn_mask=churn_m[te_i],
+                    benign_churn_window_ids=churn_wids_m[te_i],
+                )
             mode_out[s_name] = res_s
         pkt_vs_win[f"label_mode_{mode}"] = mode_out
 
     sensitivity_json = {
         "window_buffer_sweep": sweep_rows,
         "per_feature_ablation": feat_rows,
-        "packet_vs_window_labels_S5_S6": pkt_vs_win,
+        "packet_vs_window_labels_S5_S6_S7": pkt_vs_win,
     }
     return df_window_sweep, df_feat_ablation, sensitivity_json
 
@@ -883,116 +1022,123 @@ def generate_synthetic_lab_system(
     n_per_session: int = 350,
     random_state: int = 46,
 ) -> Tuple[pd.DataFrame, np.ndarray, Dict[str, Any]]:
-    """Generate a synthetic 6-session VMware lab dataset (with MAC rotation & benign GARP churn) for --synthetic-test."""
+    """Generate a synthetic 7-session VMware lab dataset (incl. S7 slow/ARP-req/binding churn) for --synthetic-test."""
     rng = np.random.default_rng(random_state)
     kali_macs = [
-        "00:0c:29:11:11:01",
-        "02:aa:bb:cc:dd:02",
-        "02:aa:bb:cc:dd:03",
-        "02:aa:bb:cc:dd:04",
-        "02:aa:bb:cc:dd:05",
-        "02:aa:bb:cc:dd:06",
+        "00:0c:29:11:11:01", "02:aa:bb:cc:dd:02", "02:aa:bb:cc:dd:03",
+        "02:aa:bb:cc:dd:04", "02:aa:bb:cc:dd:05", "02:aa:bb:cc:dd:06", "02:aa:bb:cc:dd:07",
     ]
-    rows = []
-    labels = []
-    sess_ids = []
-    churn_flags = []
+    rows, labels, subtypes, sess_ids, churn_flags, churn_wids = [], [], [], [], [], []
     base_epoch = 1_710_000_000.0
+    truth_map: Dict[int, Dict[str, Any]] = {}
+    wid_counter = 0
 
-    for sid in range(1, 7):
+    for sid in range(1, 8):
         kmac = kali_macs[sid - 1]
         t_start = base_epoch + (sid - 1) * 3600.0
+        cur_wid = wid_counter
+        if sid in (5, 6, 7):
+            wid_counter += 1
+        truth_map[sid] = {
+            "session_id": f"session_{sid}",
+            "attacker_mac": kmac,
+            "windows": (
+                [
+                    {"start": t_start + 120, "end": t_start + 160, "type": "ARP_Spoofing_Slow15s"},
+                    {"start": t_start + 180, "end": t_start + 220, "type": "ARP_Spoofing_Slow45s"},
+                    {"start": t_start + 240, "end": t_start + 280, "type": "ARP_Request_Poisoning"},
+                ]
+                if sid == 7
+                else [{"start": t_start + 120, "end": t_start + 220, "type": "Paced3s_Scapy" if sid == 6 else "ARP_Spoofing"}]
+            ),
+        }
         for i in range(n_per_session):
             t_now = t_start + i * 1.0
-            is_att = 1 if (120 <= i < 220) else 0
-            is_churn = (sid in (5, 6)) and (40 <= i < 75)
-            is_dns_att = is_att and (i >= 170) and (sid != 6)
+            is_churn = (sid in (5, 6, 7)) and (40 <= i < 75)
+            if sid == 7:
+                if 120 <= i < 160:
+                    is_att, stype, arp_op = 1, "ARP_Spoofing_Slow15s", 2 if (i % 5 == 0) else 0
+                elif 180 <= i < 220:
+                    is_att, stype, arp_op = 1, "ARP_Spoofing_Slow45s", 2 if (i % 10 == 0) else 0
+                elif 240 <= i < 280:
+                    is_att, stype, arp_op = 1, "ARP_Request_Poisoning", 1
+                else:
+                    is_att, stype, arp_op = 0, ("Benign_Binding_Change_Churn" if is_churn else "Benign"), (1 if is_churn else 0)
+            else:
+                is_att = 1 if (120 <= i < 220) else 0
+                stype = ("Paced3s_Scapy" if sid == 6 else "ARP_Spoofing") if is_att else ("Benign_GARP_Churn" if is_churn else "Benign")
+                arp_op = 2 if is_att else (1 if is_churn else 0)
+
             if is_att:
-                src_ip = "192.168.50.1" if (i % 2 == 0) else "192.168.50.20"
-                dst_ip = "192.168.50.10"
+                src_ip, dst_ip = ("192.168.50.1" if i % 2 == 0 else "192.168.50.20"), "192.168.50.10"
                 src_mac = kmac if (i % 3 != 0) else "00:0c:29:aa:bb:01"
-                arp_op = 2 if not is_dns_att else 0
                 arp_grat = 1 if (arp_op == 2 and i % 2 == 0) else 0
-                ip_proto = 17 if is_dns_att else 0
-                dns_q = 1 if is_dns_att else 0
-                dns_resp = 1 if is_dns_att else 0
-                dns_ans = 2 if is_dns_att else 0
-                flen = int(rng.integers(42, 180))
+                ip_proto, flen = (0 if arp_op else 6), int(rng.integers(42, 180))
             elif is_churn:
-                src_ip = "192.168.50.99"
-                dst_ip = "192.168.50.99"
-                src_mac = f"02:de:ad:be:00:{(i % 2) + 1:02x}"
-                arp_op = 1
-                arp_grat = 1
-                ip_proto = 0
-                dns_q, dns_resp, dns_ans = 0, 0, 0
-                flen = 42
+                src_ip = "192.168.50.99" if sid != 7 else "192.168.50.132"
+                dst_ip = src_ip
+                src_mac = f"02:aa:bb:cc:dd:{17 if (i % 2 == 0) else 27}"
+                arp_grat, ip_proto, flen = 1, 0, 42
             else:
                 h = 10 + (i % 8)
-                src_ip = f"192.168.50.{h}"
-                dst_ip = "192.168.50.1" if (i % 2 == 0) else "192.168.50.20"
+                src_ip, dst_ip = f"192.168.50.{h}", "192.168.50.1"
                 src_mac = f"00:0c:29:aa:bb:{h:02x}"
-                arp_op = 1 if (i % 25 == 0) else 0
-                arp_grat = 0
-                ip_proto = 6 if (i % 3 != 0) else 17
-                dns_q = 1 if (ip_proto == 17 and i % 4 == 0) else 0
-                dns_resp = 1 if (dns_q and i % 2 == 0) else 0
-                dns_ans = 1 if dns_resp else 0
-                flen = int(rng.integers(54, 1450))
+                arp_grat, ip_proto, flen = 0, 6, int(rng.integers(54, 1450))
+
             rows.append(
                 {
-                    "frame.time_epoch": t_now,
-                    "frame.len": flen,
-                    "eth.src": src_mac,
-                    "eth.dst": "ff:ff:ff:ff:ff:ff" if arp_op else "00:0c:29:aa:bb:10",
-                    "ip.src": src_ip if ip_proto else "",
-                    "ip.dst": dst_ip if ip_proto else "",
-                    "ip.proto": ip_proto,
-                    "ip.ttl": 64 if ip_proto else 0,
-                    "arp.opcode": arp_op,
-                    "arp.isgratuitous": arp_grat,
+                    "frame.time_epoch": t_now, "frame.len": flen,
+                    "eth.src": src_mac, "eth.dst": "ff:ff:ff:ff:ff:ff" if arp_op else "00:0c:29:aa:bb:10",
+                    "ip.src": src_ip if ip_proto else "", "ip.dst": dst_ip if ip_proto else "",
+                    "ip.proto": ip_proto, "ip.ttl": 64 if ip_proto else 0,
+                    "arp.opcode": arp_op, "arp.isgratuitous": arp_grat,
                     "arp.src.hw_mac": src_mac if arp_op else "",
-                    "arp.src.proto_ipv4": src_ip if arp_op else "",
-                    "arp.dst.proto_ipv4": dst_ip if arp_op else "",
-                    "tcp.srcport": 44321 if ip_proto == 6 else 0,
-                    "tcp.dstport": 80 if ip_proto == 6 else 0,
-                    "tcp.flags": "0x0018" if ip_proto == 6 else "",
-                    "tcp.len": max(0, flen - 54) if ip_proto == 6 else 0,
-                    "udp.srcport": 53210 if ip_proto == 17 else 0,
-                    "udp.dstport": 53 if dns_q else (1234 if ip_proto == 17 else 0),
-                    "udp.length": max(0, flen - 42) if ip_proto == 17 else 0,
-                    "dns.qry.type": dns_q,
-                    "dns.flags.response": dns_resp,
-                    "dns.count.answers": dns_ans,
+                    "arp.src.proto_ipv4": src_ip if arp_op else "", "arp.dst.proto_ipv4": dst_ip if arp_op else "",
+                    "tcp.srcport": 44321 if ip_proto == 6 else 0, "tcp.dstport": 80 if ip_proto == 6 else 0,
+                    "tcp.flags": "0x0018" if ip_proto == 6 else "", "tcp.len": max(0, flen - 54) if ip_proto == 6 else 0,
+                    "udp.srcport": 0, "udp.dstport": 0, "udp.length": 0,
+                    "dns.qry.type": 0, "dns.flags.response": 0, "dns.count.answers": 0,
                 }
             )
             labels.append(is_att)
+            subtypes.append(stype)
             sess_ids.append(sid)
             churn_flags.append(is_churn)
+            churn_wids.append(cur_wid if is_churn else -1)
 
     df_raw = _attach_normalized_l2_columns(pd.DataFrame(rows))
     y = np.asarray(labels, dtype=int)
     session_ids = np.asarray(sess_ids, dtype=int)
     benign_churn_mask = np.asarray(churn_flags, dtype=bool)
+    benign_churn_window_ids = np.asarray(churn_wids, dtype=int)
     X_stateless = _engineer_stateless_packet_features(df_raw)
     timestamps = df_raw["frame.time_epoch"].values.astype(np.float64)
     sf_full_df, sf_info = compute_causal_stateful_features_stream(
         df_raw, timestamps, window_sec=60.0, session_ids=session_ids
     )
-    raw_inventory = build_raw_columns_inventory(df_raw, "System E", "Synthetic-VMware-6-Session-Lab")
+    raw_inventory = build_raw_columns_inventory(df_raw, "System E", "Synthetic-VMware-7-Session-Lab")
 
+    s7_mask = session_ids == 7
     meta = {
         "system": "System E",
-        "dataset": "Synthetic-VMware-6-Session-Lab",
+        "dataset": "Synthetic-VMware-7-Session-Lab",
         "network_type": "Multi-Session Lab LAN (Synthetic)",
-        "attack_types": "ARP_Spoofing + DNS_Spoofing + LowSlow (Synthetic)",
-        "sensors_included": 6,
-        "sessions_loaded": [1, 2, 3, 4, 5, 6],
-        "window_sec": 60.0,
-        "buffer_sec": 60.0,
-        "label_mode": "window",
-        "idle_tail_trimmed_total": 0,
-        "boundary_packets_dropped": 0,
+        "attack_types": "ARP_Spoofing + Paced3s_Scapy + Slow15s/45s + ARP_Request_Poisoning (Synthetic)",
+        "sensors_included": 7,
+        "sessions_loaded": [1, 2, 3, 4, 5, 6, 7],
+        "window_sec": 60.0, "buffer_sec": 60.0, "label_mode": "window",
+        "idle_tail_trimmed_total": 0, "boundary_packets_dropped": 0,
+        "attack_subtypes": np.asarray(subtypes, dtype=object),
+        "session_truth_map": truth_map,
+        "session_trimmed_streams": {
+            7: {
+                "raw_df": df_raw.loc[s7_mask].reset_index(drop=True),
+                "X_stateless": X_stateless.loc[s7_mask].reset_index(drop=True),
+                "sf_df": sf_full_df.loc[s7_mask].reset_index(drop=True),
+                "timestamps": timestamps[s7_mask],
+                "truth": truth_map[7],
+            }
+        },
         "raw_total_rows": int(len(df_raw)),
         "raw_mitm_rows": int((y == 1).sum()),
         "raw_benign_rows": int((y == 0).sum()),
@@ -1000,11 +1146,12 @@ def generate_synthetic_lab_system(
         "raw_columns_inventory": raw_inventory,
         "stateful_provenance": {
             "category": "true_l2_mac_ip",
-            "description": "Synthetic VMware 6-Session Lab L2 MAC-IP stateful features",
+            "description": "Synthetic VMware 7-Session Lab L2 MAC-IP stateful features",
         },
         "precomputed_stateful_df": sf_full_df,
         "precomputed_stateful_info": sf_info,
         "benign_churn_mask": benign_churn_mask,
+        "benign_churn_window_ids": benign_churn_window_ids,
         "timestamps": timestamps,
         "timestamp_col": "frame.time_epoch",
         "session_ids": session_ids,
