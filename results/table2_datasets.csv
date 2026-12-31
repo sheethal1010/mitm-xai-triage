@@ -3,4 +3,4 @@ System A,Edge-IIoTset,"IoT/IIoT (MQTT, Modbus, Sensors)",DNS + ARP Spoofing (Mit
 System B,CIC MitM ARP Spoofing,Smart-Home IoT LAN (UNSW/CIC MitM),ARP Spoofing (MitM),true_l2_mac_ip,69248,31498,13509,49291,19957,0.5067,0.4743,9466,10491,89,0.6845
 System C,CICIoT2023 (MitM),IoT Testbed (105 Real IoT Devices),MITM-ArpSpoofing + DNS_Spoofing,identifier_free,50000,50000,49668,35000,15000,0.5,0.5,7500,7500,40,0.8579
 System D,ToN-IoT Network (MitM),UNSW Cyber Range IoT/IIoT Network,MitM (Network Telemetry),host_ip_fanin_fanout,26043,13721,854,20922,5121,0.0387,0.0457,234,4887,91,0.6757
-System E,VMware 6-Session Lab Capture,Multi-Session Lab LAN (dsniff + Ettercap + Scapy Low-Slow + Benign GARP Churn),ARP_Spoofing + DNS_Spoofing + ARP_Spoofing_LowSlow,true_l2_mac_ip,32305,88,88,29813,2492,0.4935,0.3989,994,1498,18,1.0
+System E,VMware 7-Session Lab Capture,Multi-Session Lab LAN (dsniff + Ettercap + Paced3s_Scapy + Slow15s/45s + ARP-Req op=1 + Benign Churn),ARP_Spoofing + DNS_Spoofing + Paced3s_Scapy + Slow15s/45s + ARP_Request_Poisoning,true_l2_mac_ip,34421,106,106,23021,11400,0.4948,0.4667,5320,6080,17,1.0

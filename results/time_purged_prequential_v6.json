@@ -1,0 +1,1619 @@
+{
+  "System B": {
+    "system": "System B",
+    "ordering_mode": "timestamp_sorted (bidirectional_first_seen_ms, units=ms)",
+    "embargo_sec": 60.0,
+    "chronological_70_30_embargo": {
+      "n_train": 66227,
+      "n_purged_embargo": 0,
+      "n_test": 3021,
+      "pi_train": 0.5003,
+      "pi_test": 0.4333,
+      "embargo_sec": 60.0,
+      "stateful_space_nn_proximity": {
+        "available": true,
+        "n_stateful_features": 6,
+        "median_d": 0.024763,
+        "p05_d": 0.0,
+        "p95_d": 0.353109,
+        "pct_test_within_0_01": 46.475,
+        "frac_test_within_0_01": 0.464747,
+        "pct_test_exact_duplicates": 27.11
+      },
+      "stateless_only": {
+        "n_test": 3021,
+        "pi_test": 0.4333,
+        "pr_auc": 0.9796,
+        "roc_auc": 0.983,
+        "raw_lift": 0.5463,
+        "normalized_lift": 0.9639,
+        "mcc": 0.8399,
+        "f1_val_tuned": 0.9106,
+        "f1_trivial_all_pos": 0.6046,
+        "val_threshold": 0.29,
+        "flagged_rate": 0.4595
+      },
+      "stateful_only": {
+        "n_test": 3021,
+        "pi_test": 0.4333,
+        "pr_auc": 0.9294,
+        "roc_auc": 0.9469,
+        "raw_lift": 0.4961,
+        "normalized_lift": 0.8754,
+        "mcc": 0.7411,
+        "f1_val_tuned": 0.8436,
+        "f1_trivial_all_pos": 0.6046,
+        "val_threshold": 0.505,
+        "flagged_rate": 0.3813
+      },
+      "combined_rf": {
+        "n_test": 3021,
+        "pi_test": 0.4333,
+        "pr_auc": 0.9878,
+        "roc_auc": 0.9899,
+        "raw_lift": 0.5545,
+        "normalized_lift": 0.9784,
+        "mcc": 0.9047,
+        "f1_val_tuned": 0.9433,
+        "f1_trivial_all_pos": 0.6046,
+        "val_threshold": 0.46,
+        "flagged_rate": 0.4019
+      },
+      "primary_rule_name": "Arpwatch_Full",
+      "rule_ablation_variants": {
+        "primary_rule_name": "Arpwatch_Full",
+        "Arpwatch_BindingOnly": {
+          "n_test": 3021,
+          "pi_test": 0.4333,
+          "pr_auc": 0.5512,
+          "roc_auc": 0.6203,
+          "raw_lift": 0.1179,
+          "normalized_lift": 0.2081,
+          "mcc": 0.1148,
+          "f1_val_tuned": 0.3676,
+          "f1_trivial_all_pos": 0.6046,
+          "val_threshold": 4.0,
+          "flagged_rate": 0.2241,
+          "rule_name": "Arpwatch_BindingOnly",
+          "variant": "binding_only",
+          "learned_bindings_count": 447
+        },
+        "Arpwatch_BindingPlusGARP": {
+          "n_test": 3021,
+          "pi_test": 0.4333,
+          "pr_auc": 0.5512,
+          "roc_auc": 0.6203,
+          "raw_lift": 0.1179,
+          "normalized_lift": 0.2081,
+          "mcc": 0.1148,
+          "f1_val_tuned": 0.3676,
+          "f1_trivial_all_pos": 0.6046,
+          "val_threshold": 4.0,
+          "flagged_rate": 0.2241,
+          "rule_name": "Arpwatch_BindingPlusGARP",
+          "variant": "binding_plus_garp",
+          "learned_bindings_count": 447
+        },
+        "Arpwatch_Full": {
+          "n_test": 3021,
+          "pi_test": 0.4333,
+          "pr_auc": 0.5512,
+          "roc_auc": 0.6203,
+          "raw_lift": 0.1179,
+          "normalized_lift": 0.2081,
+          "mcc": 0.1148,
+          "f1_val_tuned": 0.3676,
+          "f1_trivial_all_pos": 0.6046,
+          "val_threshold": 4.0,
+          "flagged_rate": 0.2241,
+          "rule_name": "Arpwatch_Full",
+          "variant": "full",
+          "learned_bindings_count": 447
+        }
+      },
+      "block_bootstrap_60s": {
+        "n_time_blocks": 1,
+        "block_sec": 60.0,
+        "n_bootstrap": 5000,
+        "p_resolution_floor": 0.0002,
+        "holm_family_size": 5,
+        "holm_family_members": [
+          "Combined RF__vs__Stateless-Only RF",
+          "Stateful-Only RF__vs__Stateless-Only RF",
+          "Combined RF__vs__Stateful-Only RF",
+          "Combined RF__vs__Arpwatch_Full",
+          "Stateful-Only RF__vs__Arpwatch_Full"
+        ],
+        "pr_auc_comparisons": {
+          "Combined RF__vs__Stateless-Only RF": {
+            "model_a": "Combined RF",
+            "model_b": "Stateless-Only RF",
+            "mean_a": 0.9878,
+            "mean_b": 0.9796,
+            "delta": 0.0082,
+            "delta_95ci": [
+              0.0082,
+              0.0082
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          },
+          "Stateful-Only RF__vs__Stateless-Only RF": {
+            "model_a": "Stateful-Only RF",
+            "model_b": "Stateless-Only RF",
+            "mean_a": 0.9294,
+            "mean_b": 0.9796,
+            "delta": -0.0502,
+            "delta_95ci": [
+              -0.0589,
+              -0.0589
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          },
+          "Combined RF__vs__Stateful-Only RF": {
+            "model_a": "Combined RF",
+            "model_b": "Stateful-Only RF",
+            "mean_a": 0.9878,
+            "mean_b": 0.9294,
+            "delta": 0.0584,
+            "delta_95ci": [
+              0.0671,
+              0.0671
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          },
+          "Combined RF__vs__Arpwatch_Full": {
+            "model_a": "Combined RF",
+            "model_b": "Arpwatch_Full",
+            "mean_a": 0.9878,
+            "mean_b": 0.5512,
+            "delta": 0.4366,
+            "delta_95ci": [
+              0.4363,
+              0.4363
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          },
+          "Stateful-Only RF__vs__Arpwatch_Full": {
+            "model_a": "Stateful-Only RF",
+            "model_b": "Arpwatch_Full",
+            "mean_a": 0.9294,
+            "mean_b": 0.5512,
+            "delta": 0.3781,
+            "delta_95ci": [
+              0.3692,
+              0.3692
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          }
+        },
+        "mcc_comparisons": {
+          "Combined RF__vs__Stateless-Only RF": {
+            "model_a": "Combined RF",
+            "model_b": "Stateless-Only RF",
+            "mean_a": 0.9047,
+            "mean_b": 0.8399,
+            "delta": 0.0648,
+            "delta_95ci": [
+              0.0648,
+              0.0648
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          },
+          "Stateful-Only RF__vs__Stateless-Only RF": {
+            "model_a": "Stateful-Only RF",
+            "model_b": "Stateless-Only RF",
+            "mean_a": 0.7411,
+            "mean_b": 0.8399,
+            "delta": -0.0988,
+            "delta_95ci": [
+              -0.0988,
+              -0.0988
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          },
+          "Combined RF__vs__Stateful-Only RF": {
+            "model_a": "Combined RF",
+            "model_b": "Stateful-Only RF",
+            "mean_a": 0.9047,
+            "mean_b": 0.7411,
+            "delta": 0.1636,
+            "delta_95ci": [
+              0.1636,
+              0.1636
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          },
+          "Combined RF__vs__Arpwatch_Full": {
+            "model_a": "Combined RF",
+            "model_b": "Arpwatch_Full",
+            "mean_a": 0.9047,
+            "mean_b": 0.1148,
+            "delta": 0.7899,
+            "delta_95ci": [
+              0.7899,
+              0.7899
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          },
+          "Stateful-Only RF__vs__Arpwatch_Full": {
+            "model_a": "Stateful-Only RF",
+            "model_b": "Arpwatch_Full",
+            "mean_a": 0.7411,
+            "mean_b": 0.1148,
+            "delta": 0.6263,
+            "delta_95ci": [
+              0.6263,
+              0.6263
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          }
+        },
+        "val_tuned_f1_comparisons": {
+          "Combined RF__vs__Stateless-Only RF": {
+            "model_a": "Combined RF",
+            "model_b": "Stateless-Only RF",
+            "mean_a": 0.9433,
+            "mean_b": 0.9106,
+            "delta": 0.0327,
+            "delta_95ci": [
+              0.0327,
+              0.0327
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          },
+          "Stateful-Only RF__vs__Stateless-Only RF": {
+            "model_a": "Stateful-Only RF",
+            "model_b": "Stateless-Only RF",
+            "mean_a": 0.8436,
+            "mean_b": 0.9106,
+            "delta": -0.0671,
+            "delta_95ci": [
+              -0.0671,
+              -0.0671
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          },
+          "Combined RF__vs__Stateful-Only RF": {
+            "model_a": "Combined RF",
+            "model_b": "Stateful-Only RF",
+            "mean_a": 0.9433,
+            "mean_b": 0.8436,
+            "delta": 0.0998,
+            "delta_95ci": [
+              0.0998,
+              0.0998
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          },
+          "Combined RF__vs__Arpwatch_Full": {
+            "model_a": "Combined RF",
+            "model_b": "Arpwatch_Full",
+            "mean_a": 0.9433,
+            "mean_b": 0.3676,
+            "delta": 0.5757,
+            "delta_95ci": [
+              0.5757,
+              0.5757
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          },
+          "Stateful-Only RF__vs__Arpwatch_Full": {
+            "model_a": "Stateful-Only RF",
+            "model_b": "Arpwatch_Full",
+            "mean_a": 0.8436,
+            "mean_b": 0.3676,
+            "delta": 0.476,
+            "delta_95ci": [
+              0.476,
+              0.476
+            ],
+            "p_raw": 0.0002,
+            "p_raw_at_resolution_floor": true,
+            "p_raw_reporting": "p < 0.0002",
+            "p_holm": 0.001,
+            "significant_holm_0.05": true
+          }
+        }
+      },
+      "cut_fraction": 0.7
+    },
+    "expanding_window_3fold_prequential": {
+      "summary": {
+        "n_valid_folds": 3,
+        "n_total_folds": 3,
+        "stateless_only": {
+          "pr_auc": {
+            "mean": 0.9822,
+            "std": 0.0081
+          },
+          "normalized_lift": {
+            "mean": 0.9661,
+            "std": 0.0148
+          },
+          "mcc": {
+            "mean": 0.8599,
+            "std": 0.0373
+          },
+          "f1_val_tuned": {
+            "mean": 0.9245,
+            "std": 0.0252
+          }
+        },
+        "stateful_only": {
+          "pr_auc": {
+            "mean": 0.9397,
+            "std": 0.0262
+          },
+          "normalized_lift": {
+            "mean": 0.8854,
+            "std": 0.0472
+          },
+          "mcc": {
+            "mean": 0.7435,
+            "std": 0.0772
+          },
+          "f1_val_tuned": {
+            "mean": 0.8511,
+            "std": 0.0496
+          }
+        },
+        "combined_rf": {
+          "pr_auc": {
+            "mean": 0.9912,
+            "std": 0.0041
+          },
+          "normalized_lift": {
+            "mean": 0.9834,
+            "std": 0.0068
+          },
+          "mcc": {
+            "mean": 0.9274,
+            "std": 0.0217
+          },
+          "f1_val_tuned": {
+            "mean": 0.9604,
+            "std": 0.0159
+          }
+        }
+      },
+      "folds": [
+        {
+          "n_train": 30435,
+          "n_purged_embargo": 0,
+          "n_test": 15660,
+          "pi_train": 0.5004,
+          "pi_test": 0.5151,
+          "embargo_sec": 60.0,
+          "stateful_space_nn_proximity": {
+            "available": true,
+            "n_stateful_features": 6,
+            "median_d": 0.090035,
+            "p05_d": 0.0,
+            "p95_d": 2.099458,
+            "pct_test_within_0_01": 27.471,
+            "frac_test_within_0_01": 0.274713,
+            "pct_test_exact_duplicates": 23.314
+          },
+          "stateless_only": {
+            "n_test": 15660,
+            "pi_test": 0.5151,
+            "pr_auc": 0.9912,
+            "roc_auc": 0.9897,
+            "raw_lift": 0.476,
+            "normalized_lift": 0.9818,
+            "mcc": 0.903,
+            "f1_val_tuned": 0.9536,
+            "f1_trivial_all_pos": 0.68,
+            "val_threshold": 0.345,
+            "flagged_rate": 0.5395
+          },
+          "stateful_only": {
+            "n_test": 15660,
+            "pi_test": 0.5151,
+            "pr_auc": 0.9694,
+            "roc_auc": 0.9638,
+            "raw_lift": 0.4542,
+            "normalized_lift": 0.9368,
+            "mcc": 0.8219,
+            "f1_val_tuned": 0.904,
+            "f1_trivial_all_pos": 0.68,
+            "val_threshold": 0.75,
+            "flagged_rate": 0.451
+          },
+          "combined_rf": {
+            "n_test": 15660,
+            "pi_test": 0.5151,
+            "pr_auc": 0.9957,
+            "roc_auc": 0.9941,
+            "raw_lift": 0.4806,
+            "normalized_lift": 0.9912,
+            "mcc": 0.9479,
+            "f1_val_tuned": 0.9746,
+            "f1_trivial_all_pos": 0.68,
+            "val_threshold": 0.465,
+            "flagged_rate": 0.51
+          },
+          "primary_rule_name": "Arpwatch_Full",
+          "rule_ablation_variants": {
+            "primary_rule_name": "Arpwatch_Full",
+            "Arpwatch_BindingOnly": {
+              "n_test": 15660,
+              "pi_test": 0.5151,
+              "pr_auc": 0.6926,
+              "roc_auc": 0.68,
+              "raw_lift": 0.1775,
+              "normalized_lift": 0.366,
+              "mcc": 0.0,
+              "f1_val_tuned": 0.68,
+              "f1_trivial_all_pos": 0.68,
+              "val_threshold": 0.0,
+              "flagged_rate": 1.0,
+              "rule_name": "Arpwatch_BindingOnly",
+              "variant": "binding_only",
+              "learned_bindings_count": 302
+            },
+            "Arpwatch_BindingPlusGARP": {
+              "n_test": 15660,
+              "pi_test": 0.5151,
+              "pr_auc": 0.6926,
+              "roc_auc": 0.68,
+              "raw_lift": 0.1775,
+              "normalized_lift": 0.366,
+              "mcc": 0.0,
+              "f1_val_tuned": 0.68,
+              "f1_trivial_all_pos": 0.68,
+              "val_threshold": 0.0,
+              "flagged_rate": 1.0,
+              "rule_name": "Arpwatch_BindingPlusGARP",
+              "variant": "binding_plus_garp",
+              "learned_bindings_count": 302
+            },
+            "Arpwatch_Full": {
+              "n_test": 15660,
+              "pi_test": 0.5151,
+              "pr_auc": 0.6926,
+              "roc_auc": 0.68,
+              "raw_lift": 0.1775,
+              "normalized_lift": 0.366,
+              "mcc": 0.0,
+              "f1_val_tuned": 0.68,
+              "f1_trivial_all_pos": 0.68,
+              "val_threshold": 0.0,
+              "flagged_rate": 1.0,
+              "rule_name": "Arpwatch_Full",
+              "variant": "full",
+              "learned_bindings_count": 302
+            }
+          },
+          "block_bootstrap_60s": {
+            "n_time_blocks": 1,
+            "block_sec": 60.0,
+            "n_bootstrap": 5000,
+            "p_resolution_floor": 0.0002,
+            "holm_family_size": 5,
+            "holm_family_members": [
+              "Combined RF__vs__Stateless-Only RF",
+              "Stateful-Only RF__vs__Stateless-Only RF",
+              "Combined RF__vs__Stateful-Only RF",
+              "Combined RF__vs__Arpwatch_Full",
+              "Stateful-Only RF__vs__Arpwatch_Full"
+            ],
+            "pr_auc_comparisons": {
+              "Combined RF__vs__Stateless-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.9957,
+                "mean_b": 0.9912,
+                "delta": 0.0045,
+                "delta_95ci": [
+                  0.0046,
+                  0.0046
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Stateless-Only RF": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.9694,
+                "mean_b": 0.9912,
+                "delta": -0.0218,
+                "delta_95ci": [
+                  -0.0221,
+                  -0.0221
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Stateful-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateful-Only RF",
+                "mean_a": 0.9957,
+                "mean_b": 0.9694,
+                "delta": 0.0263,
+                "delta_95ci": [
+                  0.0267,
+                  0.0267
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Arpwatch_Full": {
+                "model_a": "Combined RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.9957,
+                "mean_b": 0.6926,
+                "delta": 0.3031,
+                "delta_95ci": [
+                  0.3032,
+                  0.3032
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Arpwatch_Full": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.9694,
+                "mean_b": 0.6926,
+                "delta": 0.2768,
+                "delta_95ci": [
+                  0.2765,
+                  0.2765
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              }
+            },
+            "mcc_comparisons": {
+              "Combined RF__vs__Stateless-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.9479,
+                "mean_b": 0.903,
+                "delta": 0.0449,
+                "delta_95ci": [
+                  0.0449,
+                  0.0449
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Stateless-Only RF": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.8219,
+                "mean_b": 0.903,
+                "delta": -0.0812,
+                "delta_95ci": [
+                  -0.0812,
+                  -0.0812
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Stateful-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateful-Only RF",
+                "mean_a": 0.9479,
+                "mean_b": 0.8219,
+                "delta": 0.1261,
+                "delta_95ci": [
+                  0.1261,
+                  0.1261
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Arpwatch_Full": {
+                "model_a": "Combined RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.9479,
+                "mean_b": 0.0,
+                "delta": 0.9479,
+                "delta_95ci": [
+                  0.9479,
+                  0.9479
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Arpwatch_Full": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.8219,
+                "mean_b": 0.0,
+                "delta": 0.8219,
+                "delta_95ci": [
+                  0.8219,
+                  0.8219
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              }
+            },
+            "val_tuned_f1_comparisons": {
+              "Combined RF__vs__Stateless-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.9746,
+                "mean_b": 0.9536,
+                "delta": 0.021,
+                "delta_95ci": [
+                  0.021,
+                  0.021
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Stateless-Only RF": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.904,
+                "mean_b": 0.9536,
+                "delta": -0.0496,
+                "delta_95ci": [
+                  -0.0496,
+                  -0.0496
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Stateful-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateful-Only RF",
+                "mean_a": 0.9746,
+                "mean_b": 0.904,
+                "delta": 0.0706,
+                "delta_95ci": [
+                  0.0706,
+                  0.0706
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Arpwatch_Full": {
+                "model_a": "Combined RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.9746,
+                "mean_b": 0.68,
+                "delta": 0.2946,
+                "delta_95ci": [
+                  0.2946,
+                  0.2946
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Arpwatch_Full": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.904,
+                "mean_b": 0.68,
+                "delta": 0.224,
+                "delta_95ci": [
+                  0.224,
+                  0.224
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              }
+            }
+          },
+          "fold": 1,
+          "window_spec": "Train [0..40%] -> Embargo 60.0s -> Test [40%+emb..60%]"
+        },
+        {
+          "n_train": 46095,
+          "n_purged_embargo": 0,
+          "n_test": 20132,
+          "pi_train": 0.5054,
+          "pi_test": 0.4886,
+          "embargo_sec": 60.0,
+          "stateful_space_nn_proximity": {
+            "available": true,
+            "n_stateful_features": 6,
+            "median_d": 0.074998,
+            "p05_d": 0.0,
+            "p95_d": 0.273033,
+            "pct_test_within_0_01": 28.224,
+            "frac_test_within_0_01": 0.282237,
+            "pct_test_exact_duplicates": 21.707
+          },
+          "stateless_only": {
+            "n_test": 20132,
+            "pi_test": 0.4886,
+            "pr_auc": 0.9757,
+            "roc_auc": 0.9775,
+            "raw_lift": 0.4871,
+            "normalized_lift": 0.9525,
+            "mcc": 0.8369,
+            "f1_val_tuned": 0.9092,
+            "f1_trivial_all_pos": 0.6564,
+            "val_threshold": 0.68,
+            "flagged_rate": 0.4342
+          },
+          "stateful_only": {
+            "n_test": 20132,
+            "pi_test": 0.4886,
+            "pr_auc": 0.9202,
+            "roc_auc": 0.9352,
+            "raw_lift": 0.4316,
+            "normalized_lift": 0.8439,
+            "mcc": 0.6675,
+            "f1_val_tuned": 0.8057,
+            "f1_trivial_all_pos": 0.6564,
+            "val_threshold": 0.725,
+            "flagged_rate": 0.3939
+          },
+          "combined_rf": {
+            "n_test": 20132,
+            "pi_test": 0.4886,
+            "pr_auc": 0.9901,
+            "roc_auc": 0.9885,
+            "raw_lift": 0.5015,
+            "normalized_lift": 0.9806,
+            "mcc": 0.9297,
+            "f1_val_tuned": 0.9633,
+            "f1_trivial_all_pos": 0.6564,
+            "val_threshold": 0.565,
+            "flagged_rate": 0.473
+          },
+          "primary_rule_name": "Arpwatch_Full",
+          "rule_ablation_variants": {
+            "primary_rule_name": "Arpwatch_Full",
+            "Arpwatch_BindingOnly": {
+              "n_test": 20132,
+              "pi_test": 0.4886,
+              "pr_auc": 0.6349,
+              "roc_auc": 0.6607,
+              "raw_lift": 0.1463,
+              "normalized_lift": 0.286,
+              "mcc": 0.2872,
+              "f1_val_tuned": 0.6618,
+              "f1_trivial_all_pos": 0.6564,
+              "val_threshold": 2.0,
+              "flagged_rate": 0.5755,
+              "rule_name": "Arpwatch_BindingOnly",
+              "variant": "binding_only",
+              "learned_bindings_count": 333
+            },
+            "Arpwatch_BindingPlusGARP": {
+              "n_test": 20132,
+              "pi_test": 0.4886,
+              "pr_auc": 0.6349,
+              "roc_auc": 0.6607,
+              "raw_lift": 0.1463,
+              "normalized_lift": 0.286,
+              "mcc": 0.2872,
+              "f1_val_tuned": 0.6618,
+              "f1_trivial_all_pos": 0.6564,
+              "val_threshold": 2.0,
+              "flagged_rate": 0.5755,
+              "rule_name": "Arpwatch_BindingPlusGARP",
+              "variant": "binding_plus_garp",
+              "learned_bindings_count": 333
+            },
+            "Arpwatch_Full": {
+              "n_test": 20132,
+              "pi_test": 0.4886,
+              "pr_auc": 0.6349,
+              "roc_auc": 0.6607,
+              "raw_lift": 0.1463,
+              "normalized_lift": 0.286,
+              "mcc": 0.2872,
+              "f1_val_tuned": 0.6618,
+              "f1_trivial_all_pos": 0.6564,
+              "val_threshold": 2.0,
+              "flagged_rate": 0.5755,
+              "rule_name": "Arpwatch_Full",
+              "variant": "full",
+              "learned_bindings_count": 333
+            }
+          },
+          "block_bootstrap_60s": {
+            "n_time_blocks": 1,
+            "block_sec": 60.0,
+            "n_bootstrap": 5000,
+            "p_resolution_floor": 0.0002,
+            "holm_family_size": 5,
+            "holm_family_members": [
+              "Combined RF__vs__Stateless-Only RF",
+              "Stateful-Only RF__vs__Stateless-Only RF",
+              "Combined RF__vs__Stateful-Only RF",
+              "Combined RF__vs__Arpwatch_Full",
+              "Stateful-Only RF__vs__Arpwatch_Full"
+            ],
+            "pr_auc_comparisons": {
+              "Combined RF__vs__Stateless-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.9901,
+                "mean_b": 0.9757,
+                "delta": 0.0143,
+                "delta_95ci": [
+                  0.0148,
+                  0.0148
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Stateless-Only RF": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.9202,
+                "mean_b": 0.9757,
+                "delta": -0.0555,
+                "delta_95ci": [
+                  -0.055,
+                  -0.055
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Stateful-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateful-Only RF",
+                "mean_a": 0.9901,
+                "mean_b": 0.9202,
+                "delta": 0.0699,
+                "delta_95ci": [
+                  0.0697,
+                  0.0697
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Arpwatch_Full": {
+                "model_a": "Combined RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.9901,
+                "mean_b": 0.6349,
+                "delta": 0.3552,
+                "delta_95ci": [
+                  0.3546,
+                  0.3546
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Arpwatch_Full": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.9202,
+                "mean_b": 0.6349,
+                "delta": 0.2853,
+                "delta_95ci": [
+                  0.2849,
+                  0.2849
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              }
+            },
+            "mcc_comparisons": {
+              "Combined RF__vs__Stateless-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.9297,
+                "mean_b": 0.8369,
+                "delta": 0.0928,
+                "delta_95ci": [
+                  0.0928,
+                  0.0928
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Stateless-Only RF": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.6675,
+                "mean_b": 0.8369,
+                "delta": -0.1694,
+                "delta_95ci": [
+                  -0.1694,
+                  -0.1694
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Stateful-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateful-Only RF",
+                "mean_a": 0.9297,
+                "mean_b": 0.6675,
+                "delta": 0.2623,
+                "delta_95ci": [
+                  0.2623,
+                  0.2623
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Arpwatch_Full": {
+                "model_a": "Combined RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.9297,
+                "mean_b": 0.2872,
+                "delta": 0.6426,
+                "delta_95ci": [
+                  0.6426,
+                  0.6426
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Arpwatch_Full": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.6675,
+                "mean_b": 0.2872,
+                "delta": 0.3803,
+                "delta_95ci": [
+                  0.3803,
+                  0.3803
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              }
+            },
+            "val_tuned_f1_comparisons": {
+              "Combined RF__vs__Stateless-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.9633,
+                "mean_b": 0.9092,
+                "delta": 0.0541,
+                "delta_95ci": [
+                  0.0541,
+                  0.0541
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Stateless-Only RF": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.8057,
+                "mean_b": 0.9092,
+                "delta": -0.1035,
+                "delta_95ci": [
+                  -0.1035,
+                  -0.1035
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Stateful-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateful-Only RF",
+                "mean_a": 0.9633,
+                "mean_b": 0.8057,
+                "delta": 0.1576,
+                "delta_95ci": [
+                  0.1576,
+                  0.1576
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Arpwatch_Full": {
+                "model_a": "Combined RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.9633,
+                "mean_b": 0.6618,
+                "delta": 0.3014,
+                "delta_95ci": [
+                  0.3014,
+                  0.3014
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Arpwatch_Full": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.8057,
+                "mean_b": 0.6618,
+                "delta": 0.1438,
+                "delta_95ci": [
+                  0.1438,
+                  0.1438
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              }
+            }
+          },
+          "fold": 2,
+          "window_spec": "Train [0..60%] -> Embargo 60.0s -> Test [60%+emb..80%]"
+        },
+        {
+          "n_train": 66227,
+          "n_purged_embargo": 0,
+          "n_test": 3021,
+          "pi_train": 0.5003,
+          "pi_test": 0.4333,
+          "embargo_sec": 60.0,
+          "stateful_space_nn_proximity": {
+            "available": true,
+            "n_stateful_features": 6,
+            "median_d": 0.024763,
+            "p05_d": 0.0,
+            "p95_d": 0.353109,
+            "pct_test_within_0_01": 46.475,
+            "frac_test_within_0_01": 0.464747,
+            "pct_test_exact_duplicates": 27.11
+          },
+          "stateless_only": {
+            "n_test": 3021,
+            "pi_test": 0.4333,
+            "pr_auc": 0.9796,
+            "roc_auc": 0.983,
+            "raw_lift": 0.5463,
+            "normalized_lift": 0.9639,
+            "mcc": 0.8399,
+            "f1_val_tuned": 0.9106,
+            "f1_trivial_all_pos": 0.6046,
+            "val_threshold": 0.29,
+            "flagged_rate": 0.4595
+          },
+          "stateful_only": {
+            "n_test": 3021,
+            "pi_test": 0.4333,
+            "pr_auc": 0.9294,
+            "roc_auc": 0.9469,
+            "raw_lift": 0.4961,
+            "normalized_lift": 0.8754,
+            "mcc": 0.7411,
+            "f1_val_tuned": 0.8436,
+            "f1_trivial_all_pos": 0.6046,
+            "val_threshold": 0.505,
+            "flagged_rate": 0.3813
+          },
+          "combined_rf": {
+            "n_test": 3021,
+            "pi_test": 0.4333,
+            "pr_auc": 0.9878,
+            "roc_auc": 0.9899,
+            "raw_lift": 0.5545,
+            "normalized_lift": 0.9784,
+            "mcc": 0.9047,
+            "f1_val_tuned": 0.9433,
+            "f1_trivial_all_pos": 0.6046,
+            "val_threshold": 0.46,
+            "flagged_rate": 0.4019
+          },
+          "primary_rule_name": "Arpwatch_Full",
+          "rule_ablation_variants": {
+            "primary_rule_name": "Arpwatch_Full",
+            "Arpwatch_BindingOnly": {
+              "n_test": 3021,
+              "pi_test": 0.4333,
+              "pr_auc": 0.5512,
+              "roc_auc": 0.6203,
+              "raw_lift": 0.1179,
+              "normalized_lift": 0.2081,
+              "mcc": 0.1148,
+              "f1_val_tuned": 0.3676,
+              "f1_trivial_all_pos": 0.6046,
+              "val_threshold": 4.0,
+              "flagged_rate": 0.2241,
+              "rule_name": "Arpwatch_BindingOnly",
+              "variant": "binding_only",
+              "learned_bindings_count": 447
+            },
+            "Arpwatch_BindingPlusGARP": {
+              "n_test": 3021,
+              "pi_test": 0.4333,
+              "pr_auc": 0.5512,
+              "roc_auc": 0.6203,
+              "raw_lift": 0.1179,
+              "normalized_lift": 0.2081,
+              "mcc": 0.1148,
+              "f1_val_tuned": 0.3676,
+              "f1_trivial_all_pos": 0.6046,
+              "val_threshold": 4.0,
+              "flagged_rate": 0.2241,
+              "rule_name": "Arpwatch_BindingPlusGARP",
+              "variant": "binding_plus_garp",
+              "learned_bindings_count": 447
+            },
+            "Arpwatch_Full": {
+              "n_test": 3021,
+              "pi_test": 0.4333,
+              "pr_auc": 0.5512,
+              "roc_auc": 0.6203,
+              "raw_lift": 0.1179,
+              "normalized_lift": 0.2081,
+              "mcc": 0.1148,
+              "f1_val_tuned": 0.3676,
+              "f1_trivial_all_pos": 0.6046,
+              "val_threshold": 4.0,
+              "flagged_rate": 0.2241,
+              "rule_name": "Arpwatch_Full",
+              "variant": "full",
+              "learned_bindings_count": 447
+            }
+          },
+          "block_bootstrap_60s": {
+            "n_time_blocks": 1,
+            "block_sec": 60.0,
+            "n_bootstrap": 5000,
+            "p_resolution_floor": 0.0002,
+            "holm_family_size": 5,
+            "holm_family_members": [
+              "Combined RF__vs__Stateless-Only RF",
+              "Stateful-Only RF__vs__Stateless-Only RF",
+              "Combined RF__vs__Stateful-Only RF",
+              "Combined RF__vs__Arpwatch_Full",
+              "Stateful-Only RF__vs__Arpwatch_Full"
+            ],
+            "pr_auc_comparisons": {
+              "Combined RF__vs__Stateless-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.9878,
+                "mean_b": 0.9796,
+                "delta": 0.0082,
+                "delta_95ci": [
+                  0.0082,
+                  0.0082
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Stateless-Only RF": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.9294,
+                "mean_b": 0.9796,
+                "delta": -0.0502,
+                "delta_95ci": [
+                  -0.0589,
+                  -0.0589
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Stateful-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateful-Only RF",
+                "mean_a": 0.9878,
+                "mean_b": 0.9294,
+                "delta": 0.0584,
+                "delta_95ci": [
+                  0.0671,
+                  0.0671
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Arpwatch_Full": {
+                "model_a": "Combined RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.9878,
+                "mean_b": 0.5512,
+                "delta": 0.4366,
+                "delta_95ci": [
+                  0.4363,
+                  0.4363
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Arpwatch_Full": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.9294,
+                "mean_b": 0.5512,
+                "delta": 0.3781,
+                "delta_95ci": [
+                  0.3692,
+                  0.3692
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              }
+            },
+            "mcc_comparisons": {
+              "Combined RF__vs__Stateless-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.9047,
+                "mean_b": 0.8399,
+                "delta": 0.0648,
+                "delta_95ci": [
+                  0.0648,
+                  0.0648
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Stateless-Only RF": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.7411,
+                "mean_b": 0.8399,
+                "delta": -0.0988,
+                "delta_95ci": [
+                  -0.0988,
+                  -0.0988
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Stateful-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateful-Only RF",
+                "mean_a": 0.9047,
+                "mean_b": 0.7411,
+                "delta": 0.1636,
+                "delta_95ci": [
+                  0.1636,
+                  0.1636
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Arpwatch_Full": {
+                "model_a": "Combined RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.9047,
+                "mean_b": 0.1148,
+                "delta": 0.7899,
+                "delta_95ci": [
+                  0.7899,
+                  0.7899
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Arpwatch_Full": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.7411,
+                "mean_b": 0.1148,
+                "delta": 0.6263,
+                "delta_95ci": [
+                  0.6263,
+                  0.6263
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              }
+            },
+            "val_tuned_f1_comparisons": {
+              "Combined RF__vs__Stateless-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.9433,
+                "mean_b": 0.9106,
+                "delta": 0.0327,
+                "delta_95ci": [
+                  0.0327,
+                  0.0327
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Stateless-Only RF": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Stateless-Only RF",
+                "mean_a": 0.8436,
+                "mean_b": 0.9106,
+                "delta": -0.0671,
+                "delta_95ci": [
+                  -0.0671,
+                  -0.0671
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Stateful-Only RF": {
+                "model_a": "Combined RF",
+                "model_b": "Stateful-Only RF",
+                "mean_a": 0.9433,
+                "mean_b": 0.8436,
+                "delta": 0.0998,
+                "delta_95ci": [
+                  0.0998,
+                  0.0998
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Combined RF__vs__Arpwatch_Full": {
+                "model_a": "Combined RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.9433,
+                "mean_b": 0.3676,
+                "delta": 0.5757,
+                "delta_95ci": [
+                  0.5757,
+                  0.5757
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              },
+              "Stateful-Only RF__vs__Arpwatch_Full": {
+                "model_a": "Stateful-Only RF",
+                "model_b": "Arpwatch_Full",
+                "mean_a": 0.8436,
+                "mean_b": 0.3676,
+                "delta": 0.476,
+                "delta_95ci": [
+                  0.476,
+                  0.476
+                ],
+                "p_raw": 0.0002,
+                "p_raw_at_resolution_floor": true,
+                "p_raw_reporting": "p < 0.0002",
+                "p_holm": 0.001,
+                "significant_holm_0.05": true
+              }
+            }
+          },
+          "fold": 3,
+          "window_spec": "Train [0..80%] -> Embargo 60.0s -> Test [80%+emb..100%]"
+        }
+      ]
+    },
+    "stage4_stateful_space_nn_proximity_comparison": {
+      "available": true,
+      "n_stateful_features": 6,
+      "median_d": 0.00498,
+      "p05_d": 0.0,
+      "p95_d": 0.119397,
+      "pct_test_within_0_01": 65.284,
+      "frac_test_within_0_01": 0.652836,
+      "pct_test_exact_duplicates": 37.319
+    }
+  },
+  "System D": {
+    "system": "System D",
+    "ordering_mode": "stream_row_ordered (embargo=200 rows)",
+    "embargo_sec": 60.0,
+    "chronological_70_30_embargo": {
+      "available": false,
+      "note": "No chronological split point with embargo>=60s contained both classes in both past and future."
+    },
+    "expanding_window_3fold_prequential": {
+      "summary": {
+        "n_valid_folds": 0,
+        "n_total_folds": 3
+      },
+      "folds": [
+        {
+          "fold": 1,
+          "window_spec": "Train [0..40%] -> Embargo 60.0s -> Test [40%+emb..60%]",
+          "skipped_single_class": true,
+          "n_train": 10418,
+          "n_purged_embargo": 199,
+          "n_test": 5009,
+          "pi_train": 0.1001,
+          "pi_test": 0.0
+        },
+        {
+          "fold": 2,
+          "window_spec": "Train [0..60%] -> Embargo 60.0s -> Test [60%+emb..80%]",
+          "skipped_single_class": true,
+          "n_train": 15627,
+          "n_purged_embargo": 199,
+          "n_test": 5008,
+          "pi_train": 0.0667,
+          "pi_test": 0.0
+        },
+        {
+          "fold": 3,
+          "window_spec": "Train [0..80%] -> Embargo 60.0s -> Test [80%+emb..100%]",
+          "skipped_single_class": true,
+          "n_train": 20835,
+          "n_purged_embargo": 199,
+          "n_test": 5009,
+          "pi_train": 0.0501,
+          "pi_test": 0.0
+        }
+      ]
+    },
+    "stage4_stateful_space_nn_proximity_comparison": {
+      "available": true,
+      "n_stateful_features": 3,
+      "median_d": 0.0,
+      "p05_d": 0.0,
+      "p95_d": 0.023026,
+      "pct_test_within_0_01": 90.879,
+      "frac_test_within_0_01": 0.908789,
+      "pct_test_exact_duplicates": 90.879
+    }
+  }
+}

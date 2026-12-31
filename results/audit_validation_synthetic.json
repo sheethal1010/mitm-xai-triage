@@ -57,8 +57,7 @@
         "n_train": 7110,
         "n_test": 2890,
         "pi_train": 0.1985,
-        "pi_test": 0.2038,
-        "unique_groups": 7250
+        "pi_test": 0.2038
       },
       "stage4_distance_eps_0_01": {
         "rf_f1_default05": 0.0,
@@ -75,8 +74,7 @@
         "n_train": 7000,
         "n_test": 3000,
         "pi_train": 0.2114,
-        "pi_test": 0.1733,
-        "unique_groups": 250
+        "pi_test": 0.1733
       }
     },
     "genuine_signal_only": {
@@ -129,8 +127,7 @@
         "n_train": 7110,
         "n_test": 2890,
         "pi_train": 0.1985,
-        "pi_test": 0.2038,
-        "unique_groups": 7250
+        "pi_test": 0.2038
       },
       "stage4_distance_eps_0_01": {
         "rf_f1_default05": 0.6,
@@ -147,8 +144,7 @@
         "n_train": 7000,
         "n_test": 3000,
         "pi_train": 0.2114,
-        "pi_test": 0.1733,
-        "unique_groups": 250
+        "pi_test": 0.1733
       }
     },
     "combined_shortcut_and_signal": {
@@ -201,8 +197,7 @@
         "n_train": 7110,
         "n_test": 2890,
         "pi_train": 0.1985,
-        "pi_test": 0.2038,
-        "unique_groups": 7250
+        "pi_test": 0.2038
       },
       "stage4_distance_eps_0_01": {
         "rf_f1_default05": 0.6316,
@@ -219,8 +214,7 @@
         "n_train": 7000,
         "n_test": 3000,
         "pi_train": 0.2114,
-        "pi_test": 0.1733,
-        "unique_groups": 250
+        "pi_test": 0.1733
       }
     }
   }

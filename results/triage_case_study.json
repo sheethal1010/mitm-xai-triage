@@ -1,7 +1,7 @@
 [
   {
     "system": "System A",
-    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01)",
+    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01 on stateless standardized features)",
     "test_alert_index": 2,
     "true_label": "MitM",
     "predicted_label": "MitM",
@@ -47,7 +47,7 @@
   },
   {
     "system": "System B",
-    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01)",
+    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01 on stateless standardized features)",
     "test_alert_index": 194,
     "true_label": "MitM",
     "predicted_label": "MitM",
@@ -93,7 +93,7 @@
   },
   {
     "system": "System C",
-    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01)",
+    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01 on stateless standardized features)",
     "test_alert_index": 87,
     "true_label": "MitM",
     "predicted_label": "MitM",
@@ -139,7 +139,7 @@
   },
   {
     "system": "System D",
-    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01)",
+    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01 on stateless standardized features)",
     "test_alert_index": 3,
     "true_label": "MitM",
     "predicted_label": "MitM",
@@ -185,46 +185,46 @@
   },
   {
     "system": "System E",
-    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01)",
-    "test_alert_index": 671,
+    "split_provenance": "Stage 4: Stratified True-Distance epsilon-clustered split (eps=0.01 on stateless standardized features)",
+    "test_alert_index": 2345,
     "true_label": "MitM",
     "predicted_label": "MitM",
-    "rf_mitm_confidence": 0.5199,
+    "rf_mitm_confidence": 0.9019,
     "top_3_similar_historical_incidents": [
       {
         "rank": 1,
-        "historical_alert_id": "System_E_HIST_387",
-        "historical_label": "Normal",
-        "euclidean_distance": 0.0612
+        "historical_alert_id": "System_E_HIST_4171",
+        "historical_label": "MitM",
+        "euclidean_distance": 0.1221
       },
       {
         "rank": 2,
-        "historical_alert_id": "System_E_HIST_720",
-        "historical_label": "Normal",
-        "euclidean_distance": 0.0612
+        "historical_alert_id": "System_E_HIST_4174",
+        "historical_label": "MitM",
+        "euclidean_distance": 0.1221
       },
       {
         "rank": 3,
-        "historical_alert_id": "System_E_HIST_28",
-        "historical_label": "Normal",
-        "euclidean_distance": 0.0612
+        "historical_alert_id": "System_E_HIST_4115",
+        "historical_label": "MitM",
+        "euclidean_distance": 0.1221
       }
     ],
     "top_3_raw_feature_shap_drivers": [
       {
         "feature": "ip.ttl",
-        "feature_value": 0.0,
-        "shap_contribution": 0.1527
+        "feature_value": 63.0,
+        "shap_contribution": 0.3113
       },
       {
-        "feature": "arp.opcode",
-        "feature_value": 1.0,
-        "shap_contribution": -0.0966
+        "feature": "tcp.flags",
+        "feature_value": 18.0,
+        "shap_contribution": 0.0471
       },
       {
-        "feature": "is_arp_pkt",
+        "feature": "is_port_http",
         "feature_value": 1.0,
-        "shap_contribution": 0.0693
+        "shap_contribution": 0.0285
       }
     ],
     "recommended_soc_playbook": "Correlate alert timestamp with switch CAM/DHCP snooping table to locate the active MAC (accounting for MAC rotation), enforce DAI/port security, and flush poisoned ARP/DNS caches."

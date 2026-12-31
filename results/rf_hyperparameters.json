@@ -93,7 +93,7 @@
   },
   "System E": {
     "selected_hyperparameters": {
-      "n_estimators": 100,
+      "n_estimators": 150,
       "max_depth": 10,
       "min_samples_leaf": 1,
       "min_samples_split": 2,
@@ -101,16 +101,16 @@
       "class_weight": "balanced",
       "random_state": 42
     },
-    "groupkfold_gridsearch_best_f1": 0.4651,
+    "groupkfold_gridsearch_best_f1": 0.5094,
     "stage3_split_class_counts": {
-      "n_train": 29813,
-      "train_mitm": 14714,
-      "train_benign": 15099,
-      "pi_train": 0.4935,
-      "n_test": 2492,
-      "test_mitm": 994,
-      "test_benign": 1498,
-      "pi_test": 0.3989,
+      "n_train": 23021,
+      "train_mitm": 11390,
+      "train_benign": 11631,
+      "pi_train": 0.4948,
+      "n_test": 11400,
+      "test_mitm": 5320,
+      "test_benign": 6080,
+      "pi_test": 0.4667,
       "majority_class_predicted_by_dummy": "Normal (0)"
     }
   }
